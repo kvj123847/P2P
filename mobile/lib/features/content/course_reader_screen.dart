@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../models/models.dart';
+import '../../services/api_service.dart';
 import '../../state/app_state.dart';
 
 /// Reader for text-based courses (chapters, progress, font size).
@@ -38,6 +39,8 @@ class _CourseReaderScreenState extends State<CourseReaderScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final lessons = widget.course.lessons;
+    if (lessons.isEmpty) return Scaffold(appBar: AppBar(), body: const Center(child: Text('No chapters are available yet.')));
+    _index = _index.clamp(0, lessons.length - 1);
     final lesson = lessons[_index];
     final done = state.isLessonDone(widget.course, _index);
 
@@ -71,10 +74,10 @@ class _CourseReaderScreenState extends State<CourseReaderScreen> {
           ),
         ),
       ),
-      body: ListView(
+      body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 120),
         children: [
-          Text('Chapter ${_index + 1} of ${lessons.length} â€¢ ${lesson.duration}',
+          Text('Chapter ${_index + 1} of ${lessons.length} • ${lesson.duration}',
               style: const TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 8),
           Text(lesson.title,
@@ -93,15 +96,20 @@ class _CourseReaderScreenState extends State<CourseReaderScreen> {
             OutlinedButton.icon(
               onPressed: done
                   ? null
-                  : () {
-                      state.markLessonDone(widget.course, _index);
-                      showSnack(context, 'Chapter marked as complete');
+                  : () async {
+                    try {
+                      await state.markLessonDone(widget.course, _index);
+                      if (context.mounted) showSnack(context, 'Chapter marked as complete');
+                    } on ApiException catch (error) {
+                      if (context.mounted) showSnack(context, error.message);
+                    }
                     },
               icon: Icon(done ? Icons.check_circle : Icons.check_circle_outline),
               label: Text(done ? 'Completed' : 'Mark as complete'),
             ),
         ],
       ),
+      )),
       bottomSheet: Container(
         color: Colors.white,
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/api_service.dart';
 
 import '../../core/widgets/common_widgets.dart';
 import '../../models/models.dart';
@@ -51,21 +52,32 @@ class _CreateSessionSheetState extends State<_CreateSessionSheet> {
     if (t != null && mounted) setState(() => _time = t);
   }
 
-  void _save() {
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving) return;
     if (_title.text.trim().isEmpty) {
       showSnack(context, 'Please enter a session title');
       return;
     }
     final when = DateTime(_date.year, _date.month, _date.day, _time.hour, _time.minute);
-    AppScope.read(context).createTeachingSession(
+    setState(() => _saving = true);
+    try {
+      await AppScope.read(context).createTeachingSession(
       title: _title.text.trim(),
       type: _type,
       when: when,
       minutes: _minutes,
       price: double.tryParse(_price.text) ?? 0,
     );
+    if (!mounted) return;
+    showSnack(context, 'Session saved');
     Navigator.pop(context);
-    showSnack(context, 'Session scheduled');
+    } on ApiException catch (error) {
+      if (mounted) showSnack(context, error.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override

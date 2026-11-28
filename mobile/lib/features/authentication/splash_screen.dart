@@ -1,99 +1,41 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-
-import '../../core/constants/app_colors.dart';
+import '../../state/app_state.dart';
+import '../../models/models.dart';
+import '../dashboard/main_shell.dart';
+import '../mentor/mentor_dashboard.dart';
 import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
-
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  State<SplashScreen> createState() => _SplashState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..forward();
-
-  Timer? _timer;
-
+class _SplashState extends State<SplashScreen> {
+  bool failed = false;
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 2200), () {
+    WidgetsBinding.instance.addPostFrameCallback((_) => restore());
+  }
+  Future<void> restore() async {
+    setState(() => failed = false);
+    final state = AppScope.read(context);
+    try {
+      final signedIn = await state.restoreSession();
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 500),
-          pageBuilder: (_, __, ___) => const LoginScreen(),
-          transitionsBuilder: (_, anim, __, child) =>
-              FadeTransition(opacity: anim, child: child),
-        ),
-      );
-    });
+      final page = !signedIn ? const LoginScreen() :
+        state.role == UserRole.mentor ? const MentorDashboard() : const MainShell();
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => page));
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
   }
-
   @override
-  void dispose() {
-    _timer?.cancel();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.primary,
-      body: Center(
-        child: FadeTransition(
-          opacity: _controller,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.85, end: 1).animate(
-              CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 96,
-                  height: 96,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.school_rounded,
-                      size: 54, color: AppColors.primary),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Learn Share Grow',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Learn together. Teach each other.',
-                  style: TextStyle(color: Colors.white.withAlpha(210), fontSize: 15),
-                ),
-                const SizedBox(height: 40),
-                const SizedBox(
-                  width: 26,
-                  height: 26,
-                  child: CircularProgressIndicator(
-                      color: Colors.white, strokeWidth: 2.5),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min,
+    children: [Text('Learn Share Grow', style: Theme.of(context).textTheme.headlineMedium),
+      const SizedBox(height: 16),
+      if (failed) ...[const Text('Could not restore your session.'), TextButton(onPressed: restore, child: const Text('Try again'))]
+      else const CircularProgressIndicator(),
+    ])));
 }

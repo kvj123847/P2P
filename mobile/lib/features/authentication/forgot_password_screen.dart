@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../services/api_service.dart';
+import '../../state/app_state.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/common_widgets.dart';
 
@@ -13,7 +15,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
-  bool _sent = false;
+  String? _result;
   bool _loading = false;
 
   @override
@@ -25,12 +27,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _send() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
-    await Future.delayed(const Duration(milliseconds: 800));
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _sent = true;
-    });
+    try {
+      final message = await AppScope.read(context).requestReset(_email.text.trim());
+      if (mounted) setState(() => _result = message);
+    } on ApiException catch (error) {
+      if (mounted) showSnack(context, error.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -40,7 +44,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       appBar: AppBar(backgroundColor: Colors.white),
       body: Padding(
         padding: const EdgeInsets.all(24),
-        child: _sent ? _sentView() : _formView(),
+        child: _result != null ? _sentView() : _formView(),
       ),
     );
   }
@@ -82,11 +86,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       children: [
         const Icon(Icons.mark_email_read_outlined, size: 90, color: AppColors.primary),
         const SizedBox(height: 20),
-        const Text('Check your email',
+        const Text('Password recovery',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         Text(
-          'We sent a password reset link to\n${_email.text.trim()}',
+          _result!,
           textAlign: TextAlign.center,
           style: const TextStyle(color: AppColors.textSecondary),
         ),

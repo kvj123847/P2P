@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../state/app_state.dart';
-import '../onboarding/role_selection_screen.dart';
+import '../dashboard/main_shell.dart';
+import '../../models/models.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -16,7 +17,8 @@ class _SignupScreenState extends State<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
-  final _phone = TextEditingController();
+  UserRole _role = UserRole.learner;
+  AgeTier? _tier;
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _agreed = false;
@@ -24,7 +26,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _phone, _password, _confirm]) {
+    for (final c in [_name, _email, _password, _confirm]) {
       c.dispose();
     }
     super.dispose();
@@ -40,7 +42,8 @@ class _SignupScreenState extends State<SignupScreen> {
     final error = await AppScope.read(context).signUp(
       fullName: _name.text,
       emailAddress: _email.text.trim(),
-      phoneNumber: _phone.text.trim(),
+      ageTier: _tier!,
+      selectedRole: _role,
       password: _password.text,
     );
     if (!mounted) return;
@@ -50,7 +53,7 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+      MaterialPageRoute(builder: (_) => const MainShell()),
       (_) => false,
     );
   }
@@ -79,7 +82,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   hint: 'Full name',
                   icon: Icons.person_outline,
                   validator: (v) =>
-                      (v == null || v.trim().length < 3) ? 'Enter your full name' : null,
+                      (v == null || v.trim().split(RegExp(r'\s+')).length < 2) ? 'Enter your first and last name' : null,
                 ),
                 const SizedBox(height: 14),
                 CustomTextField(
@@ -93,15 +96,21 @@ class _SignupScreenState extends State<SignupScreen> {
                           : null,
                 ),
                 const SizedBox(height: 14),
-                CustomTextField(
-                  controller: _phone,
-                  hint: 'Phone number',
-                  icon: Icons.phone_outlined,
-                  keyboardType: TextInputType.phone,
-                  validator: (v) => (v == null || !RegExp(r'^\+?\d{10,13}$').hasMatch(v.trim()))
-                      ? 'Enter a valid phone number'
-                      : null,
-                ),
+                DropdownButtonFormField<AgeTier>(
+                  decoration: const InputDecoration(labelText: 'Age group', helperText: 'Used to match you with peers in your age group.'),
+                  value: _tier, items: const [
+                    DropdownMenuItem(value: AgeTier.school, child: Text('Under 18')),
+                    DropdownMenuItem(value: AgeTier.college, child: Text('18 or older')),
+                  ], onChanged: (v) => setState(() => _tier = v),
+                  validator: (v) => v == null ? 'Choose your age group' : null),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<UserRole>(value: _role,
+                  decoration: const InputDecoration(labelText: 'I want to'),
+                  items: const [
+                    DropdownMenuItem(value: UserRole.learner, child: Text('Learn')),
+                    DropdownMenuItem(value: UserRole.tutor, child: Text('Teach')),
+                    DropdownMenuItem(value: UserRole.both, child: Text('Learn and teach')),
+                  ], onChanged: (v) => setState(() => _role = v ?? _role)),
                 const SizedBox(height: 14),
                 CustomTextField(
                   controller: _password,

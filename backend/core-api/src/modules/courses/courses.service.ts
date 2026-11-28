@@ -25,7 +25,7 @@ export class CoursesService {
     const subject = typeof query.subject === 'string' ? query.subject : undefined;
     return prisma.course.findMany({
       where: { ageTierFilter: user.ageTier, publishStatus: PublishStatus.PUBLISHED, ...(subject ? { subject } : {}) },
-      include: { tutor: { include: { user: { select: { firstName: true, lastName: true } } } } },
+      include: { enrollments: { where: { learnerId: userId }, select: { id: true } }, tutor: { include: { user: { select: { firstName: true, lastName: true } } } } },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -45,7 +45,7 @@ export class CoursesService {
     }
     return prisma.course.findUniqueOrThrow({
       where: { id: courseId },
-      include: { lessons: { orderBy: { sortOrder: 'asc' } } },
+      include: { lessons: { orderBy: { sortOrder: 'asc' }, include: { progress: { where: { learnerId: userId }, select: { completedAt: true } } } } },
     });
   }
 

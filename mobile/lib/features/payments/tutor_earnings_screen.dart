@@ -33,7 +33,7 @@ class TutorEarningsScreen extends StatelessWidget {
               children: [
                 const Text('Available for payout', style: TextStyle(color: Colors.white70)),
                 const SizedBox(height: 4),
-                Text('â‚¹${state.tutorBalance.toStringAsFixed(0)}',
+                Text('₹${state.tutorBalance.toStringAsFixed(0)}',
                     style: const TextStyle(
                         color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 14),
@@ -53,9 +53,9 @@ class TutorEarningsScreen extends StatelessWidget {
           const SizedBox(height: 16),
           const Row(
             children: [
-              Expanded(child: _Mini(label: 'This month', value: 'â‚¹3,460')),
+              Expanded(child: _Mini(label: 'This month', value: '₹3,460')),
               SizedBox(width: 10),
-              Expanded(child: _Mini(label: 'Total earned', value: 'â‚¹12,980')),
+              Expanded(child: _Mini(label: 'Total earned', value: '₹12,980')),
             ],
           ),
           const SizedBox(height: 24),
@@ -71,7 +71,7 @@ class TutorEarningsScreen extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Text(_week[i] == 0 ? '' : 'â‚¹${_week[i].toInt()}',
+                        Text(_week[i] == 0 ? '' : '₹${_week[i].toInt()}',
                             style: const TextStyle(fontSize: 10, color: AppColors.textSecondary)),
                         const SizedBox(height: 4),
                         Container(
@@ -117,7 +117,7 @@ class TutorEarningsScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Request payout'),
         content: Text(
-            'Transfer â‚¹${amount.toStringAsFixed(0)} to your linked bank account (XXXX 4321)?'),
+            'Transfer ₹${amount.toStringAsFixed(0)} to your linked bank account (XXXX 4321)?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(

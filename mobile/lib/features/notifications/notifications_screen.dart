@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../services/api_service.dart';
 import '../../state/app_state.dart';
 
 class NotificationsScreen extends StatelessWidget {
@@ -19,7 +20,10 @@ class NotificationsScreen extends StatelessWidget {
         actions: [
           if (state.unreadNotifications > 0)
             TextButton(
-              onPressed: () => AppScope.read(context).markAllNotificationsRead(),
+              onPressed: () async {
+                try { await state.markAllNotificationsRead(); }
+                on ApiException catch (error) { if (context.mounted) showSnack(context, error.message); }
+              },
               child: const Text('Mark all read'),
             ),
         ],

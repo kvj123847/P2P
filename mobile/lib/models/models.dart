@@ -70,6 +70,7 @@ enum SessionStatus { upcoming, completed, cancelled }
 /// ---------- Models ----------
 
 class Tutor {
+  final String userId;
   final String id;
   final String name;
   final String institution;
@@ -84,6 +85,7 @@ class Tutor {
   final bool online;
 
   const Tutor({
+    this.userId = '',
     required this.id,
     required this.name,
     required this.institution,
@@ -109,7 +111,10 @@ class Lesson {
   final String duration;
   final String body;
 
-  const Lesson({required this.title, required this.duration, this.body = ''});
+  final String id;
+  final String? videoUrl;
+
+  const Lesson({this.id = '', this.videoUrl, required this.title, required this.duration, this.body = ''});
 }
 
 class Course {
@@ -189,6 +194,7 @@ class ChatMessage {
 }
 
 class ChatThread {
+  final String peerId;
   final String id;
   final String name;
   final String subtitle;
@@ -198,6 +204,7 @@ class ChatThread {
   int unread;
 
   ChatThread({
+    this.peerId = '',
     required this.id,
     required this.name,
     required this.subtitle,

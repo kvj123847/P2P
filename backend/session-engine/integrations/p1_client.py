@@ -50,6 +50,10 @@ class RoomAuthorization:
     user_age_tier: str
     session_age_tier: str
     session_status: str
+    host_id: str = ""
+    slot_start: float = 0
+    slot_end: float = 0
+    capacity: int = 2
 
 
 class P1ClientInterface(ABC):
@@ -117,6 +121,8 @@ class HttpP1Client(P1ClientInterface):
             raise PaymentNotConfirmedError("Payment is not confirmed")
         if response.status_code >= 400:
             raise ValidationError("Person 1 rejected the request")
+        if response.status_code == 204:
+            return {}
         body = response.json()
         if not isinstance(body, dict) or not body.get("success", True):
             raise ValidationError("Invalid response from Person 1")
@@ -153,6 +159,10 @@ class HttpP1Client(P1ClientInterface):
                 role=str(data["role"]),
                 user_age_tier=str(data["userAgeTier"]),
                 session_age_tier=str(data["sessionAgeTier"]),
+                host_id=str(data["hostId"]),
+                slot_start=float(data["slotStart"]),
+                slot_end=float(data["slotEnd"]),
+                capacity=int(data["capacity"]),
                 session_status=str(data.get("sessionStatus", "SCHEDULED")),
             )
         except (KeyError, TypeError) as exc:

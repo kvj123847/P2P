@@ -6,52 +6,64 @@ import '../../core/widgets/cards.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
-import '../payments/checkout_screen.dart';
+import '../../services/api_service.dart';
 import '../tutors/tutor_profile_screen.dart';
 import 'course_reader_screen.dart';
 import 'video_course_screen.dart';
 
-class CourseDetailsScreen extends StatelessWidget {
+class CourseDetailsScreen extends StatefulWidget {
   final Course course;
 
   const CourseDetailsScreen({super.key, required this.course});
 
-  static Widget playerFor(Course c, {int lesson = 0}) => c.type == CourseType.video
+  static Widget playerFor(Course c, {int lesson = 0}) => c.lessons.elementAtOrNull(lesson)?.videoUrl != null
       ? VideoCourseScreen(course: c, startLesson: lesson)
       : CourseReaderScreen(course: c, startLesson: lesson);
 
-  void _open(BuildContext context, {int lesson = 0}) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => playerFor(course, lesson: lesson)));
-  }
+  @override
+  State<CourseDetailsScreen> createState() => _CourseDetailsState();
+}
 
-  void _buy(BuildContext context) {
-    final state = AppScope.read(context);
-    if (course.isFree) {
-      state.enroll(course);
-      showSnack(context, 'Enrolled! Enjoy learning.');
-      _open(context);
+class _CourseDetailsState extends State<CourseDetailsScreen> {
+  late Future<Course> details = AppScope.read(context).courseDetails(widget.course);
+  bool saving = false;
+
+  void _open(BuildContext context, Course course, {int? lesson}) {
+    if (course.lessons.isEmpty) {
+      showSnack(context, 'No lessons are available yet.');
       return;
     }
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CheckoutScreen(
-          itemTitle: course.title,
-          itemSubtitle: 'By ${course.tutorName} â€¢ ${course.lessons.length} lessons',
-          amount: course.price,
-          icon: course.icon,
-          onPaid: (method) => state.enroll(course, method: method),
-          successTitle: 'Purchase Successful!',
-          successMessage: 'You now have lifetime access to "${course.title}".',
-          afterSuccess: (_) => playerFor(course),
-          afterSuccessLabel: 'START LEARNING',
-        ),
-      ),
-    );
+    final done = AppScope.read(context).completedLessons[course.id] ?? {};
+    final next = course.lessons.asMap().keys.where((i) => !done.contains(i)).firstOrNull;
+    Navigator.push(context, MaterialPageRoute(builder: (_) =>
+      CourseDetailsScreen.playerFor(course, lesson: lesson ?? next ?? 0)));
+  }
+
+  Future<void> _buy(BuildContext context, Course course) async {
+    if (saving) return;
+    setState(() => saving = true);
+    final error = await AppScope.read(context).enroll(course);
+    if (!context.mounted) return;
+    setState(() => saving = false);
+    if (error != null) { showSnack(context, error); return; }
+    _open(context, course);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder<Course>(future: details,
+    builder: (context, snapshot) {
+      if (snapshot.hasData) return _detail(context, snapshot.requireData);
+      final error = snapshot.error;
+      return Scaffold(appBar: AppBar(title: Text(widget.course.title)),
+        body: Center(child: error == null ? const CircularProgressIndicator() : Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            Text(error is ApiException ? error.message : 'Course unavailable'),
+            TextButton(onPressed: () => setState(() { details = AppScope.read(context).courseDetails(widget.course); }),
+              child: const Text('Try again')),
+          ])));
+    });
+
+  Widget _detail(BuildContext context, Course course) {
     final state = AppScope.of(context);
     final enrolled = state.isEnrolled(course);
     final tutor = state.tutorById(course.tutorId);
@@ -60,12 +72,6 @@ class CourseDetailsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Course Details'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.share_outlined),
-            onPressed: () => showSnack(context, 'Share link copied'),
-          ),
-        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
@@ -159,7 +165,7 @@ class CourseDetailsScreen extends StatelessWidget {
               preview: !enrolled && i == 0,
               onTap: () {
                 if (enrolled || i == 0) {
-                  _open(context, lesson: i);
+                  _open(context, course, lesson: i);
                 } else {
                   showSnack(context, 'Enroll to unlock this lesson');
                 }
@@ -174,7 +180,7 @@ class CourseDetailsScreen extends StatelessWidget {
             ? PrimaryButton(
                 label: progress == 0 ? 'START LEARNING' : 'CONTINUE LEARNING',
                 icon: Icons.play_arrow_rounded,
-                onPressed: () => _open(context),
+                onPressed: () => _open(context, course),
               )
             : Row(
                 children: [
@@ -194,8 +200,8 @@ class CourseDetailsScreen extends StatelessWidget {
                   const SizedBox(width: 20),
                   Expanded(
                     child: PrimaryButton(
-                      label: course.isFree ? 'ENROLL FREE' : 'BUY NOW',
-                      onPressed: () => _buy(context),
+                      label: course.isFree ? 'Enroll free' : 'Paid enrollment unavailable',
+                      loading: saving, onPressed: course.isFree ? () => _buy(context, course) : null,
                     ),
                   ),
                 ],

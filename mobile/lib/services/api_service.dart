@@ -82,6 +82,8 @@ class ApiClient {
   final FlutterSecureStorage _storage;
   final http.Client _client;
 
+  Future<bool> hasAccessToken() async => (await _storage.read(key: _accessTokenKey))?.isNotEmpty == true;
+
   Future<void> saveAccessToken(String token) =>
       _storage.write(key: _accessTokenKey, value: token);
 
@@ -150,6 +152,8 @@ class ApiClient {
       response = await http.Response.fromStream(streamed);
     } on TimeoutException {
       throw const ApiException(504, 'The server request timed out');
+    } on http.ClientException {
+      throw const ApiException(503, 'Unable to connect to the server');
     } on SocketException {
       throw const ApiException(503, 'Unable to connect to the server');
     } on HttpException {

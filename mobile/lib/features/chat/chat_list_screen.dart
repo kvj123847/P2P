@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../services/api_service.dart';
 import '../../state/app_state.dart';
 import 'chat_screen.dart';
 
@@ -24,7 +25,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
         .toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Doubt Chats')),
+      appBar: AppBar(title: const Text('Conversations'), actions: [IconButton(tooltip: 'Refresh conversations', icon: const Icon(Icons.refresh), onPressed: () async { try { await state.refreshInbox(); } on ApiException catch (e) { if (context.mounted) showSnack(context,e.message); } })]),
       body: Column(
         children: [
           Padding(
@@ -61,7 +62,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                           last == null
                               ? c.subtitle
                               : (last.attachmentName != null
-                                  ? 'ðŸ“Ž ${last.attachmentName}'
+                                  ? '📎 ${last.attachmentName}'
                                   : (last.isMe ? 'You: ${last.text}' : last.text)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

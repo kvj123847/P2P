@@ -115,7 +115,7 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
                             children: [
                               CircularProgressIndicator(color: Colors.white),
                               SizedBox(height: 16),
-                              Text('Connectingâ€¦', style: TextStyle(color: Colors.white70)),
+                              Text('Connecting…', style: TextStyle(color: Colors.white70)),
                             ],
                           ),
                         )
@@ -245,7 +245,7 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
     }
     if (remoteUid == null) {
       return const Center(
-        child: Text('Waiting for the other participantâ€¦',
+        child: Text('Waiting for the other participant…',
             style: TextStyle(color: Colors.white70)),
       );
     }
@@ -269,7 +269,7 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
         children: [
           if (message == null) const CircularProgressIndicator(color: Colors.white),
           const SizedBox(height: 16),
-          Text(message ?? 'Connectingâ€¦', style: const TextStyle(color: Colors.white70)),
+          Text(message ?? 'Connecting…', style: const TextStyle(color: Colors.white70)),
         ],
       ),
     );

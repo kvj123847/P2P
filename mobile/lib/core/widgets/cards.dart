@@ -125,7 +125,7 @@ class CourseCard extends StatelessWidget {
                   const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
                   Text(course.rating == 0 ? 'New' : course.rating.toStringAsFixed(1),
                       style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text('  â€¢  ${course.lessons.length} lessons',
+                  Text('  •  ${course.lessons.length} lessons',
                       style: const TextStyle(
                           color: AppColors.textSecondary, fontSize: 12)),
                   const Spacer(),
@@ -170,7 +170,7 @@ class CourseListTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                Text('${course.tutorName} â€¢ ${course.subject}',
+                Text('${course.tutorName} • ${course.subject}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
@@ -247,7 +247,7 @@ class TutorCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                tutor.pricePerHour == 0 ? 'Free' : 'â‚¹${tutor.pricePerHour.toInt()}/hr',
+                tutor.pricePerHour == 0 ? 'Free' : '₹${tutor.pricePerHour.toInt()}/hr',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: tutor.pricePerHour == 0 ? AppColors.success : AppColors.primary,
@@ -319,7 +319,7 @@ class SessionCard extends StatelessWidget {
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  '${Fmt.dateTime(session.dateTime)} â€¢ ${session.durationMinutes} min',
+                  '${Fmt.dateTime(session.dateTime)} • ${session.durationMinutes} min',
                   style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
                 ),
               ),

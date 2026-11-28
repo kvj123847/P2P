@@ -138,7 +138,7 @@ class ParticipantTile extends StatelessWidget {
               child: CircleAvatar(
                 radius: 14,
                 backgroundColor: Colors.amber,
-                child: Text('âœ‹', style: TextStyle(fontSize: 14)),
+                child: Text('✋', style: TextStyle(fontSize: 14)),
               ),
             ),
         ],

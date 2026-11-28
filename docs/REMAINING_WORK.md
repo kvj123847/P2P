@@ -1,57 +1,58 @@
 # Remaining Work
 
-## Release status
+## Status
 
-**NOT READY** for a controlled user pilot.
+**Not ready for a controlled user pilot or public release.** The current local
+branch has a redesigned Flutter flow and several client-to-Core-API integrations,
+but important publishing, moderation, persistence, payment, deployment, and
+device-verification work remains.
 
-The Core API now builds with explicit MOCK payment boundaries, secure paid
-access checks, and corrected content-review relations. The Flutter application
-still uses mock state for essential flows and has no verified Agora SDK
-integration.
+## Verified locally
 
-## Completed
+- The sign-in, learner Home, Explore, tutor profile, booking, lesson, tutor Home,
+  and mentor review layouts are captured at 360, 412, 768, and 1440 pixels in
+  `docs/screens/before/` and `docs/screens/after/`.
+- Flutter uses Core API endpoints for sign-up/sign-in/session restore, tutor and
+  course catalogs, free session booking, free course enrollment and lesson
+  completion, conversations/messages, and notification reads.
+- The mobile client includes the Agora RTC dependency and a session controller
+  for joining, leaving, media controls, reconnect state, and token renewal. This
+  is code-level evidence only; it is not proof of working calls on devices.
+- Paid enrollment is disabled in the pilot client. The Core API tests and build,
+  session-engine tests, Flutter analyzer, and Flutter widget/layout tests pass;
+  see `docs/TEST_RESULTS.md`.
 
-- Repository consolidation and naming.
-- Person 1 service-token boundary.
-- Payment-aware room authorization contract.
-- Person 2 HTTP P1 client boundary.
-- Official Agora token-builder integration structure.
-- Repository structure cleaned of generated dependencies, caches, build output,
-  and runtime logs.
+## Must complete before a controlled pilot
 
-## Must complete before a controlled user pilot
+- Configure a disposable PostgreSQL test database, verify/apply migrations, and
+  test the client against running Core API and session-engine services.
+- Replace Flutter's local-only course draft/submission and mentor review actions
+  with the existing authenticated Core API review workflow. Implement durable
+  lesson content and actual media upload before claiming course publishing is
+  complete.
+- Persist learner/tutor profile edits, report/block actions, account preferences,
+  and notification read state throughout their screens; verify authorization
+  across accounts.
+- Complete the free booking flow against two authenticated accounts, verify the
+  same server appointment is shown to both, and test stale slots and retries.
+- Test Agora permissions, join/leave, remote video, token renewal, reconnect, and
+  failure recovery with two physical Android devices.
+- Review dependency advisories and run focused cross-service tests for
+  enrollment, progress, session membership, chat membership, and notifications.
 
-- Replace Flutter mock state with Core API calls for authentication, profile,
-  discovery, booking, payments, chat, notifications, and mentor review.
-- Add and verify Flutter Agora RTC lifecycle and test with two physical Android
-  devices.
-- Apply and verify the Prisma migration against Neon.
-- Add focused integration tests for payment ownership, course fulfillment,
-  session membership, chat membership, and notification ownership.
-- Review dependency vulnerabilities reported by `npm ci`.
+## Deliberately deferred or externally blocked
 
-## Deliberately deferred
-
-- Real Stripe, Stripe Connect, webhooks, and financial transfers.
-- Firebase Cloud Messaging and device push delivery.
-- Rewards, gamification, analytics, and recommendation enhancements.
-
-## Production deployment phase (in progress)
-
-- Added production-oriented server bindings, health/readiness endpoints, and tighter CORS controls in both backend services.
-- Added Render deployment configuration and environment placeholders for Neon/Agora configuration.
-- Added build-time configuration for the Flutter app instead of hardcoded localhost URLs.
-- Live Render/Neon deployment and physical-device validation remain blocked by
-  external credentials and devices.
-
-## Blocked
-
-- Production startup and Agora verification without credentials.
-- Render/Neon deployment without external accounts and URLs.
-- Android/iOS release signing and device testing without Apple/Google account access.
-
-## Requires manual physical-device testing
-
-- Agora audio/video, reconnection, camera/microphone state and group capacity.
-- Android emulator LAN configuration and release APK validation.
-- iOS signing, permissions, and device network validation.
+- Real-money payments, payouts, store billing, and payment-provider webhooks are
+  outside the pilot scope. Keep mock-payment paths clearly labeled and do not
+  represent local wallet or earnings values as real balances.
+- Push notifications, moderation operations, and cross-device lesson-position
+  resume require implementation and verification before being advertised.
+- Live Render/Neon configuration, migration verification, Android signing, store
+  declarations, and physical-device checks require external credentials,
+  accounts, or devices. No production deployment or store submission is part of
+  this work.
+- Android now targets API 36 and release signing reads only
+  `ANDROID_UPLOAD_KEYSTORE`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`,
+  `ANDROID_UPLOAD_KEY_ALIAS`, and `ANDROID_UPLOAD_KEY_PASSWORD` from the build
+  environment. Confirm the permanent application ID and configure these secrets
+  before a signed release.

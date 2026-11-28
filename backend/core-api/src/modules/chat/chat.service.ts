@@ -3,6 +3,22 @@ import { prisma } from '@/config/database';
 import { ApiError } from '@/middleware/errorHandler';
 
 export class ChatService {
+  async inbox(userId: string) {
+    const threads = await prisma.chatConversation.findMany({
+      where: { participants: { some: { userId } } },
+      include: { participants: { include: { user: { select: { firstName: true, lastName: true } } } },
+        messages: { where: { isDeleted: false }, orderBy: { createdAt: 'desc' }, take: 1 } },
+    });
+    return threads.map(t => {
+      const peer = t.participants.find(p => p.userId !== userId);
+      const readAt = t.participants.find(p => p.userId === userId)?.lastReadAt;
+      const last = t.messages[0];
+      return { id: t.id, peerId: peer?.userId, name: [peer?.user.firstName, peer?.user.lastName].filter(Boolean).join(' '),
+        updatedAt: last?.createdAt ?? t.createdAt, preview: last?.content ?? '',
+        unread: last && last.senderId !== userId && (!readAt || last.createdAt > readAt) ? 1 : 0 };
+    }).sort((a,b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  }
+
   private async membership(userId: string, conversationId: string) {
     const membership = await prisma.chatParticipant.findUnique({
       where: { conversationId_userId: { conversationId, userId } },

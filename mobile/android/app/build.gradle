@@ -4,21 +4,43 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+def uploadKeystore = System.getenv("ANDROID_UPLOAD_KEYSTORE")
+def uploadStorePassword = System.getenv("ANDROID_UPLOAD_KEYSTORE_PASSWORD")
+def uploadKeyAlias = System.getenv("ANDROID_UPLOAD_KEY_ALIAS")
+def uploadKeyPassword = System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
+def hasUploadSigning = [
+    uploadKeystore,
+    uploadStorePassword,
+    uploadKeyAlias,
+    uploadKeyPassword
+].every { value -> value != null && !value.trim().isEmpty() }
+
 android {
     namespace = "com.example.peer_learning_mobile"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.peer_learning_mobile"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
     }
 
+    signingConfigs {
+        release {
+            if (hasUploadSigning) {
+                storeFile file(uploadKeystore)
+                storePassword uploadStorePassword
+                keyAlias uploadKeyAlias
+                keyPassword uploadKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig = signingConfigs.release
         }
     }
 
@@ -38,4 +60,17 @@ android {
 
 flutter {
     source = '../..'
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def buildingRelease = taskGraph.allTasks.any { task ->
+        task.name.toLowerCase().contains("release")
+    }
+    if (buildingRelease && !hasUploadSigning) {
+        throw new GradleException(
+            "Release signing requires ANDROID_UPLOAD_KEYSTORE, " +
+            "ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS, " +
+            "and ANDROID_UPLOAD_KEY_PASSWORD."
+        )
+    }
 }

@@ -99,7 +99,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ('UPI', 'Google Pay, PhonePe, Paytm', Icons.qr_code_2),
       ('Card', 'Debit / Credit card', Icons.credit_card),
       ('Net Banking', 'All major banks', Icons.account_balance),
-      ('Wallet', 'Balance: â‚¹${state.walletBalance.toStringAsFixed(0)}',
+      ('Wallet', 'Balance: ₹${state.walletBalance.toStringAsFixed(0)}',
           Icons.account_balance_wallet),
     ];
 
@@ -175,10 +175,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               children: [
                 InfoRow(label: 'Price', value: Fmt.money(widget.amount)),
                 if (_discount > 0)
-                  InfoRow(label: 'Coupon discount', value: '- â‚¹${_discount.toStringAsFixed(0)}'),
-                const InfoRow(label: 'Platform fee', value: 'â‚¹0 (student offer)'),
+                  InfoRow(label: 'Coupon discount', value: '- ₹${_discount.toStringAsFixed(0)}'),
+                const InfoRow(label: 'Platform fee', value: '₹0 (student offer)'),
                 const Divider(height: 20),
-                InfoRow(label: 'Total', value: 'â‚¹${_total.toStringAsFixed(0)}', bold: true),
+                InfoRow(label: 'Total', value: '₹${_total.toStringAsFixed(0)}', bold: true),
               ],
             ),
           ),
@@ -199,7 +199,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         color: Colors.white,
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: PrimaryButton(
-          label: 'PAY â‚¹${_total.toStringAsFixed(0)}',
+          label: 'PAY ₹${_total.toStringAsFixed(0)}',
           loading: _processing,
           onPressed: _pay,
         ),

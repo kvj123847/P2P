@@ -31,8 +31,9 @@ class MentorDashboard extends StatelessWidget {
               IconButton(
                 tooltip: 'Logout',
                 icon: const Icon(Icons.logout),
-                onPressed: () {
-                  AppScope.read(context).logout();
+                onPressed: () async {
+                  await AppScope.read(context).logout();
+                  if (!context.mounted) return;
                   Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(builder: (_) => const LoginScreen()),
                     (_) => false,
@@ -62,7 +63,7 @@ class MentorDashboard extends StatelessWidget {
             Expanded(
               child: TabBarView(
                 children: [
-                  _list(context, pending, 'Queue is clear ðŸŽ‰',
+                  _list(context, pending, 'Queue is clear 🎉',
                       'New tutor submissions will appear here.'),
                   _list(context, reviewed, 'Nothing reviewed yet',
                       'Approved and rejected content appears here.'),
@@ -131,7 +132,7 @@ class MentorDashboard extends StatelessWidget {
                   children: [
                     Text(s.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
-                    Text('by ${s.tutorName} â€¢ ${s.tier.short} â€¢ ${Fmt.ago(s.submittedAt)}',
+                    Text('by ${s.tutorName} • ${s.tier.short} • ${Fmt.ago(s.submittedAt)}',
                         style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
                   ],
                 ),

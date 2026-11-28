@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
-        android:label="peer_learning_mobile"
+        android:label="Learn Share Grow"
         android:name="${applicationName}"
         android:usesCleartextTraffic="true">
         <activity

@@ -37,7 +37,7 @@ class LearnerDashboard extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           const ModeToggle(),
-          if (upcoming.isNotEmpty) ...[
+          if (upcoming.isNotEmpty && (enrolled.isEmpty || upcoming.first.dateTime.difference(DateTime.now()).inHours < 24)) ...[
             const SizedBox(height: 24),
             SectionHeader(title: 'Next Session', action: 'See all', onAction: () => onTab(2)),
             SessionCard(
@@ -71,63 +71,9 @@ class LearnerDashboard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 12),
-          // Search bar (opens Explore)
-          GestureDetector(
-            onTap: () => onExplore(),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.search, color: AppColors.textSecondary),
-                  SizedBox(width: 10),
-                  Text('Search tutors, courses, subjects',
-                      style: TextStyle(color: AppColors.textSecondary)),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 22),
-          const SectionHeader(title: 'Quick Actions'),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.55,
-            children: [
-              QuickAction(
-                icon: Icons.person_search_rounded,
-                label: 'Find Tutors',
-                color: AppColors.primary,
-                onTap: () => onExplore(tab: 0),
-              ),
-              QuickAction(
-                icon: Icons.video_call_rounded,
-                label: 'Live Sessions',
-                color: AppColors.success,
-                onTap: () => onTab(2),
-              ),
-              QuickAction(
-                icon: Icons.auto_stories_rounded,
-                label: 'My Learning',
-                color: const Color(0xFF7C3AED),
-                onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const MyLearningScreen())),
-              ),
-              QuickAction(
-                icon: Icons.question_answer_rounded,
-                label: 'Ask a Doubt',
-                color: const Color(0xFFF97316),
-                onTap: () => onTab(3),
-              ),
-            ],
-          ),
+          PrimaryButton(label: 'Find a tutor', icon: Icons.search, onPressed: () => onExplore(tab: 0)),
+          TextButton(onPressed: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const MyLearningScreen())), child: const Text('My learning')),
           const SizedBox(height: 24),
           const SectionHeader(title: 'Popular Subjects'),
           SizedBox(

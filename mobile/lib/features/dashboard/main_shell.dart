@@ -55,6 +55,21 @@ class _MainShellState extends State<MainShell> {
 
     final unread = state.unreadChats;
 
+    if (MediaQuery.sizeOf(context).width >= 840) {
+      return Scaffold(body: Row(children: [
+        NavigationRail(labelType: NavigationRailLabelType.all,
+          selectedIndex: _index, onDestinationSelected: _goTo, destinations: const [
+            NavigationRailDestination(icon: Icon(Icons.home_outlined), label: Text('Home')),
+            NavigationRailDestination(icon: Icon(Icons.explore_outlined), label: Text('Explore')),
+            NavigationRailDestination(icon: Icon(Icons.videocam_outlined), label: Text('Sessions')),
+            NavigationRailDestination(icon: Icon(Icons.chat_bubble_outline), label: Text('Chat')),
+            NavigationRailDestination(icon: Icon(Icons.person_outline), label: Text('Profile')),
+          ]),
+        const VerticalDivider(width: 1),
+        Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120),
+          child: IndexedStack(index: _index, children: pages)))),
+      ]));
+    }
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: NavigationBar(

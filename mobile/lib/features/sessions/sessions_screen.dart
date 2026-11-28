@@ -78,7 +78,6 @@ class SessionsScreen extends StatelessWidget {
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (_, i) => SessionCard(
                       session: past[i],
-                      onTap: () => showSnack(context, 'Session recording & notes open here'),
                     ),
                   ),
           ],

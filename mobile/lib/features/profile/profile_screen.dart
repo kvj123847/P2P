@@ -7,7 +7,6 @@ import '../../state/app_state.dart';
 import '../authentication/login_screen.dart';
 import '../content/my_content_screen.dart';
 import '../content/my_learning_screen.dart';
-import '../mentor/mentor_dashboard.dart';
 import '../notifications/notifications_screen.dart';
 import '../payments/payment_history_screen.dart';
 import '../payments/tutor_earnings_screen.dart';
@@ -93,7 +92,7 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(width: 10),
               _stat('${state.pastSessions.length}', 'Sessions'),
               const SizedBox(width: 10),
-              _stat('â‚¹${state.walletBalance.toStringAsFixed(0)}', 'Wallet'),
+              _stat('₹${state.walletBalance.toStringAsFixed(0)}', 'Wallet'),
             ],
           ),
           const SizedBox(height: 20),
@@ -114,12 +113,11 @@ class ProfileScreen extends StatelessWidget {
           _section('More'),
           _tile(context, Icons.notifications_none, 'Notifications',
               () => _push(context, const NotificationsScreen())),
-          _tile(context, Icons.admin_panel_settings_outlined, 'Mentor Panel (demo)',
-              () => _push(context, const MentorDashboard())),
           _tile(context, Icons.help_outline, 'Help & Support',
               () => showSnack(context, 'support@learnsharegrow.app')),
-          _tile(context, Icons.logout, 'Logout', () {
-            AppScope.read(context).logout();
+          _tile(context, Icons.logout, 'Logout', () async {
+            await AppScope.read(context).logout();
+            if (!context.mounted) return;
             Navigator.of(context).pushAndRemoveUntil(
               MaterialPageRoute(builder: (_) => const LoginScreen()),
               (_) => false,

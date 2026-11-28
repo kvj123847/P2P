@@ -169,8 +169,6 @@ class SessionManager:
         Every one of the 10 bypass scenarios in Section 14 is a test that
         this method raises before a token is ever generated.
         """
-        session = await self.assert_caller_is_participant(session_id, user_id)
-
         if isinstance(self.p1_client, HttpP1Client):
             if not bearer_token:
                 raise NotAParticipantError("Missing end-user authorization")
@@ -179,6 +177,29 @@ class SessionManager:
             )
             if authorization.user_id != user_id:
                 raise NotAParticipantError("Authorization identity mismatch")
+
+            if authorization.session_id != session_id or authorization.user_age_tier != authorization.session_age_tier:
+                raise NotAParticipantError("Session authorization does not match")
+            now = time.time()
+            if now < authorization.slot_start - 600:
+                raise InvalidStateTransitionError("Joining opens ten minutes before this session.")
+            if now >= authorization.slot_end:
+                raise InvalidStateTransitionError("This session has ended.")
+            session = self._sessions.get(session_id)
+            if session is None:
+                session = Session(id=session_id, tutor_id=authorization.host_id,
+                                  tier=authorization.session_age_tier, max_capacity=authorization.capacity,
+                                  scheduled_start=authorization.slot_start, scheduled_end=authorization.slot_end,
+                                  status=SessionStatus.LIVE,
+                                  type=SessionType.GROUP if authorization.capacity > 2 else SessionType.ONE_TO_ONE)
+                self._sessions[session_id] = session
+            host = user_id == session.tutor_id
+            if not host and user_id not in session.learner_ids:
+                session.learner_ids.append(user_id)
+            self.participant_manager.add_expected_participant(
+                session_id, user_id, ParticipantRole.TUTOR if host else ParticipantRole.LEARNER)
+        else:
+            session = await self.assert_caller_is_participant(session_id, user_id)
 
         if session.status in (SessionStatus.CANCELLED, SessionStatus.FAILED, SessionStatus.COMPLETED):
             raise InvalidStateTransitionError(f"Session {session_id} is {session.status.value}; cannot join.")

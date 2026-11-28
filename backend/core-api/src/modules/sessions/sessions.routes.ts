@@ -68,6 +68,7 @@ router.post(
 );
 
 // List upcoming sessions (age-tier filtered to requesting user)
+router.get('/mine', controller.mine.bind(controller));
 router.get('/', controller.listSessions.bind(controller));
 
 // Learner books a session (ageTierCheck verifies matching tier)

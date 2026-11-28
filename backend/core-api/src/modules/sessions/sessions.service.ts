@@ -48,11 +48,32 @@ export interface RoomAccessCredentialsDto {
   userAgeTier: AgeTier;
   sessionAgeTier: AgeTier;
   authorizedAt: Date;
+  hostId: string;
+  slotStart: number;
+  slotEnd: number;
+  capacity: number;
   sessionTitle: string;
   sessionStatus: SessionStatus;
 }
 
 export class SessionsService {
+  async appointments(userId: string) {
+    const rows = await prisma.liveSession.findMany({
+      where: { OR: [{ tutor: { userId } }, { bookings: { some: { learnerId: userId } } }] },
+      select: {
+        id: true, title: true, subject: true, sessionType: true, scheduledAt: true,
+        durationMinutes: true, status: true, price: true, maxParticipants: true,
+        tutor: { select: { user: { select: { firstName: true, lastName: true } } } },
+        bookings: { where: { learnerId: userId }, select: { id: true, status: true } },
+      },
+      orderBy: { scheduledAt: 'asc' },
+    });
+    return rows.map(({ tutor, bookings, ...session }) => ({
+      ...session, tutorName: [tutor.user.firstName, tutor.user.lastName].filter(Boolean).join(' '),
+      bookingId: bookings[0]?.id, status: bookings[0]?.status === 'CANCELLED' ? 'CANCELLED' : session.status,
+    }));
+  }
+
   /**
    * Tutor creates a live 1-on-1 or group session.
    * AgeTier is permanently locked to the tutor's authoritative ageTier.
@@ -131,6 +152,32 @@ export class SessionsService {
 
     // SAFETY-CRITICAL CHECK: Learner age tier must match session age tier
     assertAgeTierCompatible(learner.ageTier, session.ageTierFilter, 'session booking');
+
+    if (Number(session.price) === 0) {
+      // Serialize reservations on the same slot across API replicas.
+      return prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM live_sessions WHERE id = ${sessionId} FOR UPDATE`;
+        const slot = await tx.liveSession.findUniqueOrThrow({
+          where: { id: sessionId }, include: { tutor: true, contentReviews: { where: { status: 'APPROVED' } } },
+        });
+        if (slot.tutor.userId === learnerUserId) throw ApiError.badRequest('You teach this session');
+        const where = { sessionId_learnerId: { sessionId, learnerId: learnerUserId } };
+        const previous = await tx.sessionBooking.findUnique({ where });
+        if (previous?.status === BookingStatus.CONFIRMED) {
+          return { bookingId: previous.id, sessionId, status: previous.status, scheduledAt: slot.scheduledAt };
+        }
+        if (!slot.contentReviews.length || slot.status !== SessionStatus.SCHEDULED || slot.scheduledAt <= new Date()) {
+          throw ApiError.conflict('This session is no longer available');
+        }
+        const seats = await tx.sessionBooking.count({ where: { sessionId, status: BookingStatus.CONFIRMED } });
+        if (slot.maxParticipants !== null && seats >= slot.maxParticipants) throw ApiError.conflict('This session is full');
+        const booking = await tx.sessionBooking.upsert({ where,
+          create: { sessionId, learnerId: learnerUserId, status: BookingStatus.CONFIRMED },
+          update: { status: BookingStatus.CONFIRMED },
+        });
+        return { bookingId: booking.id, sessionId, status: booking.status, scheduledAt: slot.scheduledAt };
+      });
+    }
 
     // Capacity check for group sessions
     if (session.maxParticipants && session.bookings.length >= session.maxParticipants) {
@@ -280,6 +327,10 @@ export class SessionsService {
       userAgeTier: user.ageTier,
       sessionAgeTier: session.ageTierFilter,
       authorizedAt: new Date(),
+      hostId: session.tutor.userId,
+      slotStart: session.scheduledAt.getTime() / 1000,
+      slotEnd: session.scheduledAt.getTime() / 1000 + session.durationMinutes * 60,
+      capacity: (session.maxParticipants ?? 10) + 1,
       sessionTitle: session.title,
       sessionStatus: session.status,
     };
@@ -346,12 +397,13 @@ export class SessionsService {
   /**
    * Query sessions available for booking within the requesting user's age tier.
    */
-  async listAvailableSessions(userAgeTier: AgeTier, page = 1, pageSize = 20) {
+  async listAvailableSessions(userAgeTier: AgeTier, page = 1, pageSize = 20, tutorId?: string) {
     const skip = (Math.max(1, page) - 1) * pageSize;
 
     const [sessions, total] = await Promise.all([
       prisma.liveSession.findMany({
         where: {
+          ...(tutorId ? { tutorId } : {}),
           ageTierFilter: userAgeTier, // HARD AGE-TIER FILTER
           status: SessionStatus.SCHEDULED,
           scheduledAt: { gte: new Date() },
@@ -372,9 +424,11 @@ export class SessionsService {
       }),
       prisma.liveSession.count({
         where: {
+          ...(tutorId ? { tutorId } : {}),
           ageTierFilter: userAgeTier,
           status: SessionStatus.SCHEDULED,
           scheduledAt: { gte: new Date() },
+          contentReviews: { some: { status: 'APPROVED' } },
         },
       }),
     ]);

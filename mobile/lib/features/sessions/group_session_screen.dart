@@ -96,7 +96,7 @@ class _GroupSessionScreenState extends State<GroupSessionScreen> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (p.handRaised) const Text('âœ‹  '),
+                  if (p.handRaised) const Text('✋  '),
                   Icon(p.muted ? Icons.mic_off : Icons.mic),
                 ],
               ),
@@ -145,7 +145,7 @@ class _GroupSessionScreenState extends State<GroupSessionScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(widget.session.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text('Group session â€¢ ${Fmt.duration(_seconds)}',
+              Text('Group session • ${Fmt.duration(_seconds)}',
                   style: const TextStyle(color: Colors.white60, fontSize: 12)),
             ],
           ),

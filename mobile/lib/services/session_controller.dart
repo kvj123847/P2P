@@ -37,6 +37,13 @@ class SessionController extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
+      final permissions = await [
+        Permission.camera,
+        Permission.microphone,
+      ].request();
+      if (!permissions.values.every((status) => status.isGranted)) {
+        throw const ApiException(403, 'Camera and microphone permissions are required');
+      }
       final response = await _api.postSession('/sessions/$id/video-token');
       final data = response['data'] is Map<String, dynamic>
           ? response['data'] as Map<String, dynamic>
@@ -54,13 +61,6 @@ class SessionController extends ChangeNotifier {
       final localUid = int.tryParse(uid ?? '');
       if (_appId.isEmpty || channel == null || token == null || localUid == null) {
         throw const ApiException(500, 'Video configuration was incomplete');
-      }
-      final permissions = await [
-        Permission.camera,
-        Permission.microphone,
-      ].request();
-      if (!permissions.values.every((status) => status.isGranted)) {
-        throw const ApiException(403, 'Camera and microphone permissions are required');
       }
       await _initializeEngine();
       await engine!.joinChannel(

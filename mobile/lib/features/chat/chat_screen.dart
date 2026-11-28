@@ -7,14 +7,15 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
-import '../sessions/live_video_screen.dart';
+import '../../services/api_service.dart';
 
 /// Chat-based doubt solving between a learner and a tutor.
 /// For a real backend use WebSockets (Flask-SocketIO) or Firebase.
 class ChatScreen extends StatefulWidget {
   final ChatThread thread;
+  final String initialText;
 
-  const ChatScreen({super.key, required this.thread});
+  const ChatScreen({super.key, required this.thread, this.initialText = ''});
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -23,14 +24,19 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
-  bool _typing = false;
+  bool _sending = false;
+  bool _refreshing = false;
+  String? _error;
   Timer? _replyTimer;
 
   @override
   void initState() {
     super.initState();
+    _controller.text = widget.initialText;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      AppScope.read(context).markChatRead(widget.thread);
+      _refresh();
+      _replyTimer =
+          Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
       _scrollToEnd();
     });
   }
@@ -55,85 +61,34 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  void _send({String? attachment}) {
+  Future<void> _refresh() async {
+    if (!mounted || _refreshing) return;
+    _refreshing = true;
+    try {
+      await AppScope.read(context).refreshMessages(widget.thread);
+      if (mounted && _error != null) setState(() => _error = null);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  Future<void> _send() async {
     final text = _controller.text.trim();
-    if (text.isEmpty && attachment == null) return;
-    final state = AppScope.read(context);
-    state.sendMessage(widget.thread, text, attachment: attachment);
-    _controller.clear();
-    _scrollToEnd();
-
-    // Simulated tutor reply with a typing indicator.
-    setState(() => _typing = true);
-    _replyTimer?.cancel();
-    _replyTimer = Timer(const Duration(seconds: 2), () {
+    if (_sending || text.isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      await AppScope.read(context).sendMessage(widget.thread, text);
       if (!mounted) return;
-      setState(() => _typing = false);
-      state.receiveAutoReply(widget.thread);
+      _controller.clear();
+      await _refresh();
       _scrollToEnd();
-    });
-  }
-
-  void _attach() {
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_outlined, color: AppColors.primary),
-              title: const Text('Photo of question'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _send(attachment: 'question_photo.jpg');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.picture_as_pdf_outlined, color: AppColors.error),
-              title: const Text('Document / PDF'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _send(attachment: 'notes.pdf');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined, color: AppColors.success),
-              title: const Text('Camera'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _send(attachment: 'camera_capture.jpg');
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _startCall() {
-    final t = widget.thread;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => LiveVideoScreen(
-          session: Session(
-            id: 'call_${t.id}',
-            title: 'Quick doubt call',
-            tutorName: t.name,
-            subject: t.subtitle,
-            type: SessionType.oneToOne,
-            dateTime: DateTime.now(),
-            durationMinutes: 15,
-            participants: 2,
-            status: SessionStatus.upcoming,
-            price: 0,
-          ),
-        ),
-      ),
-    );
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -146,7 +101,8 @@ class _ChatScreenState extends State<ChatScreen> {
         titleSpacing: 0,
         title: Row(
           children: [
-            InitialsAvatar(name: t.name, color: t.color, radius: 20, online: t.online),
+            InitialsAvatar(
+                name: t.name, color: t.color, radius: 20, online: t.online),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -154,11 +110,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 children: [
                   Text(t.name, style: const TextStyle(fontSize: 16)),
                   Text(
-                    _typing ? 'typingâ€¦' : (t.online ? 'Online' : t.subtitle),
+                    t.subtitle,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,
-                      color: _typing || t.online ? AppColors.success : AppColors.textSecondary,
+                      color: t.online
+                          ? AppColors.success
+                          : AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -166,36 +124,17 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ],
         ),
-        actions: [
-          IconButton(icon: const Icon(Icons.videocam_outlined), onPressed: _startCall),
-          PopupMenuButton<String>(
-            onSelected: (v) => showSnack(context, '$v (demo)'),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'Report user', child: Text('Report user')),
-              PopupMenuItem(value: 'Block user', child: Text('Block user')),
-            ],
-          ),
-        ],
       ),
       body: Column(
         children: [
-          Container(
-            width: double.infinity,
-            color: AppColors.primaryLight,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: const Text(
-              'Chats are monitored for safety. Never share personal contact details.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: AppColors.primary),
-            ),
-          ),
+          if (_error != null)
+            TextButton(onPressed: _refresh, child: Text('$_error ? Retry')),
           Expanded(
             child: ListView.builder(
               controller: _scroll,
               padding: const EdgeInsets.all(16),
-              itemCount: t.messages.length + (_typing ? 1 : 0),
+              itemCount: t.messages.length,
               itemBuilder: (_, i) {
-                if (i == t.messages.length) return const _TypingBubble();
                 return MessageBubble(message: t.messages[i]);
               },
             ),
@@ -207,10 +146,6 @@ class _ChatScreenState extends State<ChatScreen> {
               color: Colors.white,
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.attach_file, color: AppColors.textSecondary),
-                    onPressed: _attach,
-                  ),
                   Expanded(
                     child: TextField(
                       controller: _controller,
@@ -218,14 +153,16 @@ class _ChatScreenState extends State<ChatScreen> {
                       maxLines: 4,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
-                        hintText: 'Type your doubtâ€¦',
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        hintText: 'Type your doubt…',
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       ),
                     ),
                   ),
                   const SizedBox(width: 6),
                   IconButton.filled(
-                    onPressed: () => _send(),
+                    tooltip: 'Send message',
+                    onPressed: _sending ? null : _send,
                     icon: const Icon(Icons.send_rounded),
                   ),
                 ],
@@ -249,7 +186,8 @@ class MessageBubble extends StatelessWidget {
     return Align(
       alignment: me ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+        constraints:
+            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
@@ -300,7 +238,8 @@ class MessageBubble extends StatelessWidget {
                 widthFactor: 1,
                 child: Text(
                   message.text,
-                  style: TextStyle(color: me ? Colors.white : AppColors.textPrimary),
+                  style: TextStyle(
+                      color: me ? Colors.white : AppColors.textPrimary),
                 ),
               ),
             const SizedBox(height: 4),
@@ -310,7 +249,8 @@ class MessageBubble extends StatelessWidget {
                 Text(
                   Fmt.time(message.time),
                   style: TextStyle(
-                      fontSize: 10, color: me ? Colors.white70 : AppColors.textSecondary),
+                      fontSize: 10,
+                      color: me ? Colors.white70 : AppColors.textSecondary),
                 ),
                 if (me) ...[
                   const SizedBox(width: 4),
@@ -320,28 +260,6 @@ class MessageBubble extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _TypingBubble extends StatelessWidget {
-  const _TypingBubble();
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: const Text('â€¢ â€¢ â€¢',
-            style: TextStyle(color: AppColors.textSecondary, letterSpacing: 2)),
       ),
     );
   }

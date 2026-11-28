@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:peer_learning_mobile/app.dart';
@@ -5,6 +6,7 @@ import 'package:peer_learning_mobile/state/app_state.dart';
 
 void main() {
   testWidgets('Splash screen leads to the login screen', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(
       AppScope(notifier: AppState(), child: const PeerTeachingApp()),
     );

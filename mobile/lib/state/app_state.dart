@@ -15,10 +15,12 @@ class AppState extends ChangeNotifier {
   AppState({ApiClient? api}) : _api = api ?? ApiClient();
 
   final ApiClient _api;
+  int _homeGeneration = 0;
   bool loading = false;
   String? errorMessage;
   // ---------- User ----------
   bool isLoggedIn = false;
+  String accountId = '';
   String name = '';
   String email = '';
   String phone = '';
@@ -55,6 +57,23 @@ class AppState extends ChangeNotifier {
   // Auth
   // ======================================================
 
+  Future<bool> restoreSession() async {
+    if (!await _api.hasAccessToken()) return false;
+    try {
+      final data = await _api.getCore(Endpoints.profile);
+      _applyUser(data['data'] as Map<String, dynamic>);
+      isLoggedIn = true;
+      await loadHome();
+      return true;
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await _api.clearAccessToken();
+        return false;
+      }
+      rethrow;
+    }
+  }
+
   Future<String?> login(String emailOrPhone, String password) async {
     try {
       final response = await _api.postCore(Endpoints.login, body: {
@@ -71,7 +90,8 @@ class AppState extends ChangeNotifier {
   Future<String?> signUp({
     required String fullName,
     required String emailAddress,
-    required String phoneNumber,
+    required AgeTier ageTier,
+    required UserRole selectedRole,
     required String password,
   }) async {
     try {
@@ -81,9 +101,8 @@ class AppState extends ChangeNotifier {
         'password': password,
         'firstName': parts.first,
         'lastName': parts.length > 1 ? parts.sublist(1).join(' ') : '',
-        'phone': phoneNumber,
-        'ageTier': tier.name.toUpperCase(),
-        'role': 'LEARNER',
+        'ageTier': ageTier.name.toUpperCase(),
+        'role': selectedRole.name.toUpperCase(),
       });
       await _applyAuthResponse(response);
       return null;
@@ -109,10 +128,12 @@ class AppState extends ChangeNotifier {
   }
 
   void _applyUser(Map<String, dynamic> user) {
+    accountId = user['id'] as String;
     name = [user['firstName'], user['lastName']]
         .whereType<String>()
         .where((part) => part.isNotEmpty)
         .join(' ');
+    bio = user['bio']?.toString() ?? bio;
     email = user['email']?.toString() ?? email;
     phone = user['phone']?.toString() ?? phone;
     tier = user['ageTier']?.toString().toLowerCase() == 'school'
@@ -120,41 +141,52 @@ class AppState extends ChangeNotifier {
         : AgeTier.college;
     final roles = (user['roles'] as List<dynamic>?) ?? const [];
     final roleNames = roles
-        .whereType<Map<String, dynamic>>()
-        .map((item) => item['role']?.toString())
+        .map((item) => item is Map ? item['role'] : item)
         .toSet();
     role = roleNames.contains('MENTOR')
         ? UserRole.mentor
-        : roleNames.contains('TUTOR')
+        : roleNames.contains('TUTOR') && roleNames.contains('LEARNER')
+            ? UserRole.both
+            : roleNames.contains('TUTOR')
             ? UserRole.tutor
             : UserRole.learner;
   }
 
   Future<void> loadHome() async {
+    final generation = ++_homeGeneration;
     loading = true;
     errorMessage = null;
     notifyListeners();
-    try {
-      final results = await Future.wait([
-        _api.getCore(Endpoints.tutors),
-        _api.getCore(Endpoints.courses),
-        _api.getCore(Endpoints.sessions),
-        _api.getCore(Endpoints.notifications),
-      ]);
-      _tutors
-        ..clear()
-        ..addAll(_mapTutors(results[0]));
-      _courses
-        ..clear()
-        ..addAll(_mapCourses(results[1]));
-      sessions = _mapSessions(results[2]);
-      _mapNotifications(results[3]);
-    } on ApiException catch (error) {
-      errorMessage = error.message;
-    } finally {
+    Future<void> load(String path, void Function(Map<String, dynamic>) apply) async {
+      try {
+        final data = await _api.getCore(path);
+        if (generation == _homeGeneration) apply(data);
+      } on ApiException catch (error) {
+        if (generation == _homeGeneration) errorMessage = error.message;
+      }
+    }
+    await Future.wait([
+      load(Endpoints.profile, (data) => _applyUser(data['data'] as Map<String, dynamic>)),
+      load(Endpoints.tutors, (data) => _tutors..clear()..addAll(_mapTutors(data))),
+      load(Endpoints.courses, (data) {
+        _courses..clear()..addAll(_mapCourses(data));
+        enrolledCourseIds..clear()..addAll(_dataList(data)
+          .where((row) => (row['enrollments'] as List?)?.isNotEmpty == true)
+          .map((row) => row['id'] as String));
+      }),
+      load('/sessions/mine', (data) => sessions = _mapSessions(data)),
+      load(Endpoints.chats, _applyInbox),
+      load(Endpoints.notifications, _mapNotifications),
+    ]);
+    if (generation == _homeGeneration) {
       loading = false;
       notifyListeners();
     }
+  }
+
+  Future<String> requestReset(String email) async {
+    final response = await _api.postCore('/auth/forgot-password', body: {'email': email});
+    return response['message'] as String;
   }
 
   void setRole(UserRole r) {
@@ -192,7 +224,23 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void logout() {
+  Future<void> logout() async {
+    ++_homeGeneration;
+    await _api.clearAccessToken();
+    accountId = name = email = phone = institution = bio = '';
+    tier = AgeTier.college;
+    interests = [];
+    loading = false;
+    errorMessage = null;
+    _tutors.clear();
+    _courses.clear();
+    sessions.clear();
+    chats.clear();
+    transactions.clear();
+    earnings.clear();
+    submissions.clear();
+    notifications.clear();
+    walletBalance = tutorBalance = 0;
     isLoggedIn = false;
     role = UserRole.learner;
     teachingMode = false;
@@ -233,28 +281,36 @@ class AppState extends ChangeNotifier {
   bool isLessonDone(Course c, int index) =>
       completedLessons[c.id]?.contains(index) ?? false;
 
-  void markLessonDone(Course c, int index) {
+  Future<Course> courseDetails(Course summary) async {
+    final response = await _api.getCore('/courses/${summary.id}');
+    final data = response['data'] as Map<String, dynamic>;
+    final rows = (data['lessons'] as List? ?? []).whereType<Map>().toList();
+    final lessons = rows.map((row) => Lesson(id: row['id'], title: row['title'],
+      body: row['content'] ?? '', videoUrl: row['videoUrl'], duration: '')).toList();
+    completedLessons[summary.id] = {for (var i = 0; i < rows.length; i++)
+      if ((rows[i]['progress'] as List? ?? []).any((p) => p['completedAt'] != null)) i};
+    return Course(id: summary.id, title: data['title'], tutorId: summary.tutorId,
+      tutorName: summary.tutorName, subject: data['subject'], description: data['description'],
+      type: lessons.any((l) => l.videoUrl != null) ? CourseType.video : CourseType.text,
+      lessons: lessons, price: _asDouble(data['price']), rating: summary.rating,
+      students: summary.students, tier: summary.tier, color: summary.color, icon: summary.icon);
+  }
+
+  Future<void> markLessonDone(Course c, int index) async {
+    await _api.patchCore('/courses/${c.id}/lessons/${c.lessons[index].id}/progress',
+      body: {'completed': true});
     completedLessons.putIfAbsent(c.id, () => <int>{}).add(index);
     notifyListeners();
   }
 
   Future<String?> enroll(Course c, {String method = 'MOCK'}) async {
     try {
-      if (c.isFree) {
-        await _api.postCore('/courses/${c.id}/enroll');
-      } else {
-        final checkout = await _api.postCore(Endpoints.checkout, body: {
-          'itemType': 'COURSE',
-          'itemId': c.id,
-        });
-        final paymentId = ((checkout['data'] as Map<String, dynamic>?)?['paymentId'])?.toString();
-        if (paymentId == null) throw const ApiException(500, 'Checkout response was incomplete');
-        await _api.postCore('/payments/mock/$paymentId/confirm');
-      }
+      if (!c.isFree) return 'Paid enrollment is unavailable during the pilot';
+      await _api.postCore('/courses/${c.id}/enroll');
       enrolledCourseIds.add(c.id);
       _notify(
         'Enrolled successfully',
-        'DEMO PAYMENT: you can now access "${c.title}".',
+        'You can now access "${c.title}".',
         Icons.check_circle_outline,
       );
       notifyListeners();
@@ -276,116 +332,71 @@ class AppState extends ChangeNotifier {
       sessions.where((s) => s.status != SessionStatus.upcoming).toList()
         ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
 
-  void bookSession({
-    required Tutor tutor,
-    required DateTime when,
-    required int minutes,
-    required SessionType type,
-    required String topic,
-    required double price,
-    required String method,
-  }) {
-    sessions.add(Session(
-      id: 's${DateTime.now().millisecondsSinceEpoch}',
-      title: topic.isEmpty ? '${tutor.subjects.first} session' : topic,
-      tutorName: tutor.name,
-      subject: tutor.subjects.first,
-      type: type,
-      dateTime: when,
-      durationMinutes: minutes,
-      participants: type == SessionType.group ? 5 : 2,
-      status: SessionStatus.upcoming,
-      price: price,
-    ));
-    if (price > 0) {
-      transactions.insert(
-        0,
-        PaymentTransaction(
-          id: 'p${DateTime.now().millisecondsSinceEpoch}',
-          title: 'Session with ${tutor.name}',
-          amount: price,
-          date: DateTime.now(),
-          isCredit: false,
-          method: method,
-        ),
-      );
-      if (method == 'Wallet') walletBalance -= price;
-    }
-    _notify('Session booked', 'Your session with ${tutor.name} is confirmed.',
-        Icons.event_available);
-    notifyListeners();
+  Future<List<Session>> availableSlots(String tutorId) async {
+    final response = await _api.getCore(Endpoints.sessions, query: {'tutorId': tutorId});
+    return _mapSessions(response).where((s) => s.price == 0).toList();
   }
 
-  /// Tutor creates a live session that learners can join.
-  void createTeachingSession({
-    required String title,
-    required SessionType type,
-    required DateTime when,
-    required int minutes,
-    required double price,
-  }) {
-    sessions.add(Session(
-      id: 's${DateTime.now().millisecondsSinceEpoch}',
-      title: title,
-      tutorName: name,
-      subject: interests.isNotEmpty ? interests.first : 'General',
-      type: type,
-      dateTime: when,
-      durationMinutes: minutes,
-      participants: 1,
-      status: SessionStatus.upcoming,
-      price: price,
-    ));
-    _notify('Session scheduled', '"$title" is now visible to learners.',
-        Icons.event_available);
-    notifyListeners();
+  Future<void> bookSession(Session slot) async {
+    await _api.postCore('/sessions/${slot.id}/book', body: {});
+    await loadHome();
+  }
+
+  Future<void> createTeachingSession({
+    required String title, required SessionType type, required DateTime when,
+    required int minutes, required double price,
+  }) async {
+    if (price != 0) throw const ApiException(400, 'Only free sessions are available during the pilot');
+    await _api.postCore(Endpoints.sessions, body: {
+      'title': title, 'description': 'Peer tutoring on $title.',
+      'sessionType': type == SessionType.group ? 'GROUP' : 'ONE_ON_ONE',
+      'subject': interests.firstOrNull ?? title, 'price': 0, 'currency': 'INR',
+      'scheduledAt': when.toUtc().toIso8601String(), 'durationMinutes': minutes,
+    });
+    await loadHome();
   }
 
   // ======================================================
   // Chat
   // ======================================================
 
-  ChatThread openChatWith(Tutor tutor) {
-    for (final c in chats) {
-      if (c.name == tutor.name) return c;
-    }
-    final thread = ChatThread(
-      id: 'chat_${tutor.id}',
-      name: tutor.name,
-      subtitle: tutor.subjects.first,
-      color: tutor.avatarColor,
-      online: tutor.online,
-      messages: [],
-    );
-    chats.insert(0, thread);
+  void _applyInbox(Map<String,dynamic> response) {
+    chats = _dataList(response).map((row) => ChatThread(id: row['id'], peerId: row['peerId'] ?? '',
+      name: row['name'] ?? 'Peer', subtitle: row['preview'] ?? '', color: Colors.blue, messages: [],
+      unread: row['unread'] ?? 0)).toList();
+  }
+
+  Future<void> refreshInbox() async {
+    final owner = accountId;
+    final response = await _api.getCore(Endpoints.chats);
+    if (accountId != owner) return;
+    _applyInbox(response);
+    notifyListeners();
+  }
+
+  Future<ChatThread> openChatWith(Tutor tutor) async {
+    final existing = chats.where((c) => c.peerId == tutor.userId).firstOrNull;
+    if (existing != null) return existing;
+    final result = await _api.postCore(Endpoints.chats, body: {'participantIds': [tutor.userId]});
+    final thread = ChatThread(id: result['data']['id'], peerId: tutor.userId, name: tutor.name,
+      subtitle: tutor.subjects.join(', '), color: tutor.avatarColor, messages: []);
+    chats.insert(0,thread);
     notifyListeners();
     return thread;
   }
 
-  void sendMessage(ChatThread thread, String text, {String? attachment}) {
-    thread.messages.add(ChatMessage(
-      text: text,
-      isMe: true,
-      time: DateTime.now(),
-      attachmentName: attachment,
-    ));
-    notifyListeners();
-  }
-
-  /// Simulated reply so the chat feels alive in a demo.
-  void receiveAutoReply(ChatThread thread) {
-    thread.messages.add(ChatMessage(
-      text: 'Thanks! Give me a moment, I\'ll explain this step by step.',
-      isMe: false,
-      time: DateTime.now(),
-    ));
-    notifyListeners();
-  }
-
-  void markChatRead(ChatThread thread) {
-    if (thread.unread == 0) return;
+  Future<void> refreshMessages(ChatThread thread) async {
+    final path = '/conversations/${thread.id}';
+    final response = await _api.getCore('$path/messages');
+    thread.messages..clear()..addAll(_dataList(response).reversed.map((row) =>
+      ChatMessage(text: row['content'], time: DateTime.parse(row['createdAt']).toLocal(), isMe: row['senderId'] == accountId)));
+    await _api.postCore('$path/read', body: {});
     thread.unread = 0;
     notifyListeners();
+  }
+
+  Future<void> sendMessage(ChatThread thread, String text) async {
+    await _api.postCore('/conversations/${thread.id}/messages', body: {'content': text});
   }
 
   int get unreadChats => chats.fold(0, (sum, c) => sum + c.unread);
@@ -514,7 +525,8 @@ class AppState extends ChangeNotifier {
 
   int get unreadNotifications => notifications.where((n) => !n.read).length;
 
-  void markAllNotificationsRead() {
+  Future<void> markAllNotificationsRead() async {
+    await _api.postCore('/notifications/read-all', body: {});
     for (final n in notifications) {
       n.read = true;
     }
@@ -540,6 +552,7 @@ class AppState extends ChangeNotifier {
       final first = item['firstName']?.toString() ?? '';
       final last = item['lastName']?.toString() ?? '';
       return Tutor(
+        userId: item['userId']?.toString() ?? '',
         id: item['tutorId']?.toString() ?? '',
         name: '$first $last'.trim(),
         institution: '',
@@ -594,7 +607,7 @@ class AppState extends ChangeNotifier {
         type: item['sessionType']?.toString() == 'GROUP'
             ? SessionType.group
             : SessionType.oneToOne,
-        dateTime: DateTime.tryParse(item['scheduledAt']?.toString() ?? '') ?? DateTime.now(),
+        dateTime: DateTime.tryParse(item['scheduledAt']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
         durationMinutes: _asInt(item['durationMinutes']),
         participants: _asInt(item['maxParticipants'], 1),
         status: status,

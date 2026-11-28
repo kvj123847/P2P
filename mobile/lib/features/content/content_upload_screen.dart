@@ -109,7 +109,7 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Create â†’ Submit â†’ Mentor review â†’ Live. '
+                      'Create → Submit → Mentor review → Live. '
                       'Only approved content is visible to learners.',
                       style: TextStyle(fontSize: 13),
                     ),
@@ -164,7 +164,7 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
             const SizedBox(height: 16),
             CustomTextField(
               controller: _price,
-              label: 'Price (â‚¹) - enter 0 for a free course',
+              label: 'Price (₹) - enter 0 for a free course',
               hint: '0',
               icon: Icons.currency_rupee,
               keyboardType: TextInputType.number,

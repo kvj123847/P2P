@@ -126,9 +126,9 @@ class MockData {
       'This lesson introduces the core idea with a short story, then builds '
       'up the formal definition step by step.\n\n'
       'Key points:\n'
-      'â€¢ Start from what you already know and connect it to the new concept.\n'
-      'â€¢ Work through two solved examples before trying one yourself.\n'
-      'â€¢ Note common mistakes students make in exams.\n\n'
+      '• Start from what you already know and connect it to the new concept.\n'
+      '• Work through two solved examples before trying one yourself.\n'
+      '• Note common mistakes students make in exams.\n\n'
       'Practice: try the three questions at the end of this lesson, then '
       'post your doubts in the course chat. Your tutor usually replies '
       'within a few hours.';

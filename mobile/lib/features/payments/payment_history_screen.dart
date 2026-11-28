@@ -31,7 +31,7 @@ class PaymentHistoryScreen extends StatelessWidget {
               children: [
                 const Text('Wallet credits', style: TextStyle(color: Colors.white70)),
                 const SizedBox(height: 4),
-                Text('â‚¹${state.walletBalance.toStringAsFixed(0)}',
+                Text('₹${state.walletBalance.toStringAsFixed(0)}',
                     style: const TextStyle(
                         color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 14),
@@ -41,10 +41,10 @@ class PaymentHistoryScreen extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ActionChip(
-                          label: Text('+ â‚¹$amt'),
+                          label: Text('+ ₹$amt'),
                           onPressed: () {
                             AppScope.read(context).topUpWallet(amt.toDouble());
-                            showSnack(context, 'â‚¹$amt added to wallet');
+                            showSnack(context, '₹$amt added to wallet');
                           },
                         ),
                       ),
@@ -94,13 +94,13 @@ class TransactionTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600)),
-                Text('${Fmt.date(tx.date)} â€¢ ${tx.method}',
+                Text('${Fmt.date(tx.date)} • ${tx.method}',
                     style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
               ],
             ),
           ),
           Text(
-            '${tx.isCredit ? '+' : '-'} â‚¹${tx.amount.toStringAsFixed(0)}',
+            '${tx.isCredit ? '+' : '-'} ₹${tx.amount.toStringAsFixed(0)}',
             style: TextStyle(color: color, fontWeight: FontWeight.w700),
           ),
         ],

@@ -1,26 +1,21 @@
 # Test Results
 
-## Baseline before integration
+Local validation run on 2026-11-28:
 
-- Core API: not run; dependencies were absent.
-- Session engine: `python -m pytest -q` reported 20 passed and 21 failed because
-  async tests were unsupported by the active environment.
-- Flutter: `flutter analyze` reported one existing `UserRole.canTeach` error.
-
-## Integration validation
-
-- Core API: `npm run build` passed.
+- Flutter: `flutter analyze` passed with no issues.
+- Flutter: `flutter test` passed (33 tests), including layout checks for eight
+  screens at 360, 412, 768, and 1440 pixels.
 - Core API: `npm test -- --runInBand` passed (4 suites, 32 tests).
-- Session engine: installed `requirements.txt` in
-  `backend/session-engine/.venv`; `python -m pytest -q` passed (41 tests).
-- Flutter: `flutter pub get`, `flutter analyze`, and `flutter test` passed.
-- Flutter's former `UserRole.canTeach` analyzer issue was fixed by importing the
-  model extension source.
-- The paid-room safety test now verifies that an unpaid booking is rejected
-  before room authorization.
+- Core API: `npm run build` passed.
+- Session engine: `python -m pytest -q` passed (41 tests).
+- `git diff --check` is run before publishing changes.
+- Flutter web: `flutter build web --release` passed.
+- Android release: not verified. The attempt stopped while Gradle created its
+  8.12 API JAR; the system drive had about 158 MB free. The project is now set
+  to Gradle 8.13, AGP 8.12.2, Kotlin 2.4.20, and API 36, but the updated build
+  has not been rerun. Flutter Doctor also reports missing Android command-line
+  tools and unaccepted SDK licenses; release signing secrets are not configured.
 
-Local production-hardening checks: core API health/readiness endpoints, Render deployment scaffolding,
-service host binding, and stronger CORS allowlists were implemented.
-
-No service is marked production-ready until real cross-service, Agora, Neon, Render, and
-physical-device security tests pass with live external credentials.
+These are local automated checks. They do not verify a live PostgreSQL
+deployment, cross-account behavior against deployed services, production
+configuration, Agora calls on physical devices, or Android store readiness.

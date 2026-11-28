@@ -23,12 +23,19 @@ export class SessionsController {
     }
   }
 
+  async mine(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return next(ApiError.unauthorized());
+      res.json({ success: true, data: await sessionsService.appointments(req.user.id) });
+    } catch (error) { next(error); }
+  }
+
   async listSessions(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.user) return next(ApiError.unauthorized());
       const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
       const pageSize = req.query.pageSize ? parseInt(req.query.pageSize as string, 10) : 20;
-      const result = await sessionsService.listAvailableSessions(req.user.ageTier, page, pageSize);
+      const result = await sessionsService.listAvailableSessions(req.user.ageTier, page, pageSize, typeof req.query.tutorId === 'string' ? req.query.tutorId : undefined);
       res.status(200).json({ success: true, ...result });
     } catch (err) {
       next(err);

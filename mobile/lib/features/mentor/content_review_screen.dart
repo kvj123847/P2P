@@ -75,7 +75,7 @@ class _ContentReviewScreenState extends State<ContentReviewScreen> {
           const SizedBox(height: 14),
           Text(s.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          Text('by ${s.tutorName} â€¢ ${s.subject} â€¢ ${Fmt.money(s.price)}',
+          Text('by ${s.tutorName} • ${s.subject} • ${Fmt.money(s.price)}',
               style: const TextStyle(color: AppColors.textSecondary)),
           Text('Submitted ${Fmt.dateTime(s.submittedAt)}',
               style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),

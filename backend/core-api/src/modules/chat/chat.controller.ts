@@ -4,6 +4,12 @@ import { ChatService } from './chat.service';
 
 const service = new ChatService();
 export class ChatController {
+  async inbox(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return next(ApiError.unauthorized());
+      res.json({ success: true, data: await service.inbox(req.user.id) });
+    } catch (error) { next(error); }
+  }
   async createConversation(req: Request, res: Response, next: NextFunction) {
     try { if (!req.user) return next(ApiError.unauthorized()); res.status(201).json({ success: true, data: await service.createConversation(req.user.id, req.body) }); } catch (e) { next(e); }
   }
