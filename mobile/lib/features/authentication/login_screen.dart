@@ -107,15 +107,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 28),
                     CustomTextField(
                       controller: _emailController,
-                      hint: 'Email / Phone',
+                      hint: 'Email address',
                       icon: Icons.email_outlined,
                       keyboardType: TextInputType.emailAddress,
                       validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Enter your email or phone';
+                        if (v == null || v.trim().isEmpty) return 'Enter your email address';
                         final value = v.trim();
                         final isEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value);
-                        final isPhone = RegExp(r'^\+?\d{10,13}$').hasMatch(value);
-                        if (!isEmail && !isPhone) return 'Enter a valid email or phone number';
+                        if (!isEmail) return 'Enter a valid email address';
                         return null;
                       },
                     ),
