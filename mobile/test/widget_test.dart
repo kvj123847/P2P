@@ -15,6 +15,6 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('Welcome Back 👋'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
   });
 }

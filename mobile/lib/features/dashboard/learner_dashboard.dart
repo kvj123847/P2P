@@ -32,11 +32,45 @@ class LearnerDashboard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
           DashboardHeader(
-            greeting: 'Hi, ${state.name}! ðŸ‘‹',
-            subtitle: 'What do you want to learn today?',
+            greeting: 'Hi, ${state.name}',
+            subtitle: 'Your learning today',
           ),
           const SizedBox(height: 18),
           const ModeToggle(),
+          if (upcoming.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            SectionHeader(title: 'Next Session', action: 'See all', onAction: () => onTab(2)),
+            SessionCard(
+              session: upcoming.first,
+              onJoin: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => LiveVideoScreen(session: upcoming.first)),
+              ),
+            ),
+          ],
+          if (enrolled.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            SectionHeader(
+              title: 'Continue Learning',
+              action: 'See all',
+              onAction: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const MyLearningScreen())),
+            ),
+            SizedBox(
+              height: 268,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: enrolled.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (_, i) => CourseCard(
+                  course: enrolled[i],
+                  progress: state.progressOf(enrolled[i]),
+                  onTap: () => _openCourse(context, enrolled[i]),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
           // Search bar (opens Explore)
           GestureDetector(
             onTap: () => onExplore(),
@@ -94,17 +128,6 @@ class LearnerDashboard extends StatelessWidget {
               ),
             ],
           ),
-          if (upcoming.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            SectionHeader(title: 'Next Session', action: 'See all', onAction: () => onTab(2)),
-            SessionCard(
-              session: upcoming.first,
-              onJoin: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => LiveVideoScreen(session: upcoming.first)),
-              ),
-            ),
-          ],
           const SizedBox(height: 24),
           const SectionHeader(title: 'Popular Subjects'),
           SizedBox(
@@ -119,56 +142,38 @@ class LearnerDashboard extends StatelessWidget {
               ),
             ),
           ),
-          if (enrolled.isNotEmpty) ...[
+          if (courses.isNotEmpty) ...[
             const SizedBox(height: 24),
             SectionHeader(
-              title: 'Continue Learning',
-              action: 'See all',
-              onAction: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const MyLearningScreen())),
-            ),
+                title: 'Explore courses',
+                action: 'See all',
+                onAction: () => onExplore(tab: 1)),
             SizedBox(
-              height: 268,
+              height: 255,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: enrolled.length,
+                itemCount: courses.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 12),
                 itemBuilder: (_, i) => CourseCard(
-                  course: enrolled[i],
-                  progress: state.progressOf(enrolled[i]),
-                  onTap: () => _openCourse(context, enrolled[i]),
+                  course: courses[i],
+                  onTap: () => _openCourse(context, courses[i]),
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 24),
-          SectionHeader(
-              title: 'Recommended Courses',
-              action: 'See all',
-              onAction: () => onExplore(tab: 1)),
-          SizedBox(
-            height: 255,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: courses.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (_, i) => CourseCard(
-                course: courses[i],
-                onTap: () => _openCourse(context, courses[i]),
+          if (tutors.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            SectionHeader(title: 'Find a tutor', action: 'See all', onAction: () => onExplore()),
+            for (final t in tutors.take(3)) ...[
+              TutorCard(
+                tutor: t,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => TutorProfileScreen(tutor: t)),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          SectionHeader(title: 'Top Tutors', action: 'See all', onAction: () => onExplore()),
-          for (final t in tutors.take(3)) ...[
-            TutorCard(
-              tutor: t,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => TutorProfileScreen(tutor: t)),
-              ),
-            ),
-            const SizedBox(height: 10),
+              const SizedBox(height: 10),
+            ],
           ],
         ],
       ),
