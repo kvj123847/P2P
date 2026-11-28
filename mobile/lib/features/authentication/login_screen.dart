@@ -143,8 +143,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 8),
                     PrimaryButton(label: 'Sign in', onPressed: _login, loading: _loading),
                     const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
                       children: [
                         const Text("Don't have an account? "),
                         GestureDetector(
