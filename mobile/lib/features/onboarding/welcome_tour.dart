@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../dashboard/main_shell.dart';
+import '../dashboard/dashboard_entrance.dart';
 
 typedef _Chapter = ({
   String title,
@@ -102,7 +103,7 @@ class _WelcomeTourState extends State<WelcomeTour> {
     }
     if (!mounted) return;
     Navigator.of(context)
-        .pushReplacement(MaterialPageRoute(builder: (_) => const MainShell()));
+        .pushReplacement(dashboardEntrance(context, const MainShell()));
   }
 
   @override

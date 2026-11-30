@@ -119,6 +119,11 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open Home'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
+    final surface = tester
+        .widget<ClipRRect>(find.byKey(const ValueKey('dashboard-entrance')));
+    expect(surface.clipBehavior, Clip.antiAlias);
     await tester.pumpAndSettle();
     expect(find.byType(MainShell), findsOneWidget);
     expect(find.byType(WelcomeTour), findsNothing);
@@ -130,15 +135,24 @@ void main() {
     await tester.enterText(fields.first, 'learner@example.com');
     await tester.enterText(fields.last, 'Example123!');
     await tester.tap(find.text('Sign in'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
+    final surface = tester
+        .widget<ClipRRect>(find.byKey(const ValueKey('dashboard-entrance')));
+    expect(surface.clipBehavior, Clip.antiAlias);
     await tester.pumpAndSettle();
     expect(find.byType(MainShell), findsOneWidget);
     expect(find.byType(WelcomeTour), findsNothing);
   });
   testWidgets('a tutor can skip directly to Home', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(app(const WelcomeTour(role: UserRole.tutor)));
     expect(find.text('Build your first course.'), findsOneWidget);
     await tester.tap(find.text('Skip tour'));
     await tester.pumpAndSettle();
     expect(find.byType(MainShell), findsOneWidget);
+    expect(find.byKey(const ValueKey('dashboard-entrance')), findsNothing);
   });
 }

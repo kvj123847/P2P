@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../mentor/mentor_dashboard.dart';
 import '../dashboard/main_shell.dart';
+import '../dashboard/dashboard_entrance.dart';
 import '../onboarding/welcome_tour.dart';
 import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
@@ -46,11 +47,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _goNext(AppState state) {
-    final Widget next = state.welcomeTourPending ? WelcomeTour(role: state.role) : state.role == UserRole.mentor
-        ? const MentorDashboard()
-        : const MainShell();
-    Navigator.of(context)
-        .pushReplacement(MaterialPageRoute(builder: (_) => next));
+    final route = state.welcomeTourPending
+        ? MaterialPageRoute<void>(builder: (_) => WelcomeTour(role: state.role))
+        : dashboardEntrance(context, state.role == UserRole.mentor
+            ? const MentorDashboard() : const MainShell());
+    Navigator.of(context).pushReplacement(route);
   }
 
   @override
