@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../state/app_state.dart';
-import '../dashboard/main_shell.dart';
+import '../onboarding/welcome_tour.dart';
 import '../../models/models.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -39,11 +39,12 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
     setState(() => _loading = true);
+    final selectedRole = _role;
     final error = await AppScope.read(context).signUp(
       fullName: _name.text,
       emailAddress: _email.text.trim(),
       ageTier: _tier!,
-      selectedRole: _role,
+      selectedRole: selectedRole,
       password: _password.text,
     );
     if (!mounted) return;
@@ -53,7 +54,7 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const MainShell()),
+      MaterialPageRoute(builder: (_) => WelcomeTour(role: selectedRole)),
       (_) => false,
     );
   }
