@@ -197,7 +197,15 @@ class ApiClient {
       ..headers['Content-Type'] = 'application/json'
       ..body = jsonEncode({'refreshToken': refreshToken});
     final response = await _client.send(request).timeout(const Duration(seconds: 15));
-    final decoded = jsonDecode((await http.Response.fromStream(response)).body);
+    final result = await http.Response.fromStream(response);
+    if (result.statusCode == 401 || result.statusCode == 403) {
+      await clearAccessToken();
+      return false;
+    }
+    if (result.statusCode < 200 || result.statusCode >= 300) {
+      throw ApiException(result.statusCode, 'Could not reach the session service. Try again.');
+    }
+    final decoded = jsonDecode(result.body);
     if (decoded is! Map<String, dynamic> || decoded['data'] is! Map<String, dynamic>) {
       await clearAccessToken();
       return false;

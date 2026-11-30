@@ -27,7 +27,29 @@ class _AuthFixture extends AppState {
       null;
 }
 
+class _UnavailableSession extends _AuthFixture {
+  @override
+  Future<bool> restoreSession() async => throw Exception('Service unavailable');
+}
+
 void main() {
+  testWidgets(
+      'a failed restore offers a fresh sign-in and preserves pending onboarding',
+      (tester) async {
+    FlutterSecureStorage.setMockInitialValues(
+        {'access_token': 'old', 'pending_welcome_tour_test': '1'});
+    await tester.pumpWidget(AppScope(
+        notifier: _UnavailableSession(),
+        child: const MaterialApp(home: SplashScreen())));
+    await tester.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+    await tester.tap(find.text('Sign in again'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(await ApiClient().hasAccessToken(), isFalse);
+    expect(await ApiClient().hasPendingTour('test'), isTrue);
+  });
+
   Widget app(Widget screen) =>
       AppScope(notifier: _AuthFixture(), child: MaterialApp(home: screen));
 
