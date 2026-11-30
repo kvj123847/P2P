@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -312,9 +314,7 @@ class _FeaturedLearningPanel extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final intro =
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (!wide)
-        const SizedBox(
-            width: 68, height: 44, child: CustomPaint(painter: _BookArt())),
+      if (!wide) const SizedBox(width: 148, height: 44, child: _OrbitalBook()),
       const SizedBox(height: 16),
       Text(title,
           style: (wide
@@ -347,27 +347,65 @@ class _FeaturedLearningPanel extends StatelessWidget {
                 const SizedBox(width: 24),
                 const Expanded(
                     flex: 2,
-                    child: AspectRatio(
-                        aspectRatio: 1.7,
-                        child: CustomPaint(painter: _BookArt()))),
+                    child:
+                        AspectRatio(aspectRatio: 1.7, child: _OrbitalBook())),
               ])
             : intro);
   }
 }
 
-/// A folded, open book built from three pairs of pages.
+/// A brief entrance hands off to the dashboard's vertical scroll position.
+class _OrbitalBook extends StatelessWidget {
+  const _OrbitalBook();
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final scroll = still ? null : Scrollable.maybeOf(context)?.position;
+    return RepaintBoundary(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: still ? 1 : 0, end: 1),
+        duration: still ? Duration.zero : const Duration(milliseconds: 1650),
+        curve: Curves.easeOutCubic,
+        builder: (context, progress, child) => CustomPaint(
+          painter: _BookArt(still ? 1 : progress, scroll),
+        ),
+      ),
+    );
+  }
+}
+
 class _BookArt extends CustomPainter {
-  const _BookArt();
+  _BookArt(this.entrance, this.scroll) : super(repaint: scroll);
+  final double entrance;
+  final ScrollPosition? scroll;
+
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 160, size.height / 100);
+    final scale = math.min(size.width / 200, size.height / 110);
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(scale);
+    final offset = scroll != null && scroll!.hasPixels ? scroll!.pixels : 0.0;
+    final phase = entrance * math.pi * 1.35 + offset * 0.014;
+    final halo = Paint()
+      ..shader = const RadialGradient(colors: [
+        Color(0x6044d9fc),
+        Color(0x003984eb),
+      ]).createShader(Rect.fromCircle(center: Offset.zero, radius: 80));
+    canvas.drawOval(const Rect.fromLTWH(-90, -52, 180, 104), halo);
+
+    canvas.save();
+    canvas.translate(0, 7 * (1 - entrance) + 2 * math.sin(offset * 0.015));
+    canvas.rotate(-0.09 + 0.05 * math.sin(phase));
+    canvas.scale(0.73);
+    canvas.translate(-80, -50);
     for (final (offset, color) in [
       (16.0, const Color(0xff667adb)),
       (8.0, const Color(0xffa6b8ff)),
       (0.0, const Color(0xffe8eeff))
     ]) {
       canvas.save();
-      canvas.translate(0, offset);
+      canvas.translate(0, offset * (1 + 0.7 * (1 - entrance)));
       final page = Path()
         ..moveTo(9, 17)
         ..quadraticBezierTo(52, 1, 80, 28)
@@ -395,8 +433,35 @@ class _BookArt extends CustomPainter {
             ..quadraticBezierTo(114, y - 6, 132, y),
           ink);
     }
+    canvas.restore();
+
+    // Two tilted paths carry a fading signal around the floating pages.
+    for (final (tilt, shift, tint) in [
+      (-0.24, 0.0, const Color(0xff70f5ff)),
+      (0.28, math.pi, const Color(0xffc2adff)),
+    ]) {
+      canvas.save();
+      canvas.rotate(tilt);
+      const orbit = Rect.fromLTWH(-88, -22, 176, 44);
+      final rail = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9
+        ..color = tint.withValues(alpha: 0.32);
+      canvas.drawOval(orbit, rail);
+      final angle = phase + shift;
+      for (var i = 0; i < 8; i++) {
+        rail.color = tint.withValues(alpha: (i + 1) / 10);
+        canvas.drawArc(orbit, angle - (8 - i) * 0.09, 0.095, false, rail);
+      }
+      final point = Offset(88 * math.cos(angle), 22 * math.sin(angle));
+      canvas.drawCircle(
+          point, 5, Paint()..color = tint.withValues(alpha: 0.22));
+      canvas.drawCircle(point, 2.1, Paint()..color = tint);
+      canvas.restore();
+    }
   }
 
   @override
-  bool shouldRepaint(_BookArt oldDelegate) => false;
+  bool shouldRepaint(_BookArt oldDelegate) =>
+      entrance != oldDelegate.entrance || scroll != oldDelegate.scroll;
 }
