@@ -6,6 +6,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
+import { JsonWebTokenError } from 'jsonwebtoken';
 import { verifyAccessToken } from '@/utils/jwt';
 import { ApiError } from '@/middleware/errorHandler';
 import { prisma } from '@/config/database';
@@ -74,7 +75,9 @@ export async function requireAuth(
 
     next();
   } catch (error) {
-    next(error);
+    next(error instanceof JsonWebTokenError
+      ? ApiError.unauthorized('Invalid or expired access token')
+      : error);
   }
 }
 

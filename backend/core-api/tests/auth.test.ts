@@ -132,6 +132,18 @@ describe('Auth & Session Management', () => {
       expect(res.body.data.user.email).toBe(testEmail.toLowerCase());
     });
 
+    it('returns 401 when restoring a session with an expired access token', async () => {
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 365 * 24 * 60 * 60 * 1000);
+      try {
+        const res = await request(app)
+          .get('/api/v1/users/me/profile')
+          .set('Authorization', `Bearer ${accessToken}`);
+        expect(res.status).toBe(401);
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
     it('should reject request without Bearer token (401)', async () => {
       const res = await request(app).get('/api/v1/auth/me');
       expect(res.status).toBe(401);
