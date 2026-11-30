@@ -8,7 +8,6 @@ import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../content/content_upload_screen.dart';
 import '../content/my_content_screen.dart';
-import '../sessions/create_session_sheet.dart';
 import '../sessions/group_session_screen.dart';
 import '../sessions/live_video_screen.dart';
 import 'learner_dashboard.dart';
@@ -56,49 +55,16 @@ class TutorDashboard extends StatelessWidget {
               ),
               const SizedBox(height: 10),
             ],
-          const SectionHeader(title: 'Teaching Tools'),
-          GridView.custom(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              mainAxisExtent: 146,
+          const SectionHeader(title: 'Teaching'),
+          PrimaryButton(
+            label: 'Create a course',
+            icon: Icons.add_box_rounded,
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ContentUploadScreen()),
             ),
-            childrenDelegate: SliverChildListDelegate([
-              QuickAction(
-                icon: Icons.add_box_rounded,
-                label: 'Create Course',
-                color: AppColors.primary,
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const ContentUploadScreen())),
-              ),
-              QuickAction(
-                icon: Icons.event_rounded,
-                label: 'Schedule Session',
-                color: AppColors.success,
-                onTap: () => showCreateSessionSheet(context),
-              ),
-              QuickAction(
-                icon: Icons.folder_copy_rounded,
-                label: 'My Content',
-                color: const Color(0xFF7C3AED),
-                onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const MyContentScreen())),
-              ),
-              QuickAction(
-                icon: Icons.forum_rounded,
-                label: 'Learner Doubts',
-                color: const Color(0xFFF97316),
-                onTap: () => onTab(3),
-              ),
-            ]),
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
           ),
           const SizedBox(height: 24),
-          const SizedBox(height: 14),
           SectionHeader(
             title: 'Review Status',
             action: 'See all',
@@ -106,23 +72,9 @@ class TutorDashboard extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => const MyContentScreen())),
           ),
           if (mine.isEmpty)
-            AppCard(
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline, color: AppColors.primary),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                        'Create a course and submit it. A mentor reviews it before it goes live.'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const ContentUploadScreen())),
-                    child: const Text('Create'),
-                  ),
-                ],
+            const AppCard(
+              child: Text(
+                'Submitted courses and mentor feedback will appear here.',
               ),
             )
           else
@@ -137,17 +89,34 @@ class TutorDashboard extends StatelessWidget {
 }
 
 /// A tutor's submitted course with its mentor-review status.
-class SubmissionTile extends StatelessWidget {
+class SubmissionTile extends StatefulWidget {
   final Submission submission;
   final VoidCallback? onTap;
 
   const SubmissionTile({super.key, required this.submission, this.onTap});
 
   @override
+  State<SubmissionTile> createState() => _SubmissionTileState();
+}
+
+class _SubmissionTileState extends State<SubmissionTile> {
+  bool _publishing = false;
+
+  Future<void> _publish() async {
+    if (_publishing) return;
+    setState(() => _publishing = true);
+    final error =
+        await AppScope.read(context).publishSubmission(widget.submission);
+    if (!mounted) return;
+    setState(() => _publishing = false);
+    showSnack(context, error ?? 'Course published.');
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final s = submission;
+    final s = widget.submission;
     return AppCard(
-      onTap: onTap,
+      onTap: widget.onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -164,7 +133,10 @@ class SubmissionTile extends StatelessWidget {
                 child: Text(s.title,
                     style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
-              StatusChip(label: s.status.label, color: s.status.color),
+              StatusChip(
+                label: s.published ? 'Published' : s.status.label,
+                color: s.published ? AppColors.success : s.status.color,
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -185,6 +157,23 @@ class SubmissionTile extends StatelessWidget {
               ),
               child: Text('Mentor feedback: ${s.feedback}',
                   style: const TextStyle(fontSize: 13)),
+            ),
+          ],
+          if (s.status == ReviewStatus.approved && !s.published) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _publishing ? null : _publish,
+                icon: _publishing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.publish),
+                label: Text(_publishing ? 'Publishing...' : 'Publish course'),
+              ),
             ),
           ],
         ],

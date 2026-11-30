@@ -1,5 +1,7 @@
 # Screen comparison
 
+The [learner booking walkthrough](learner-booking-preview.gif) shows the local Chrome preview using test accounts and simulated API responses.
+
 Widget-test captures for the eight requested screens. Each cell links to the
 before and after captures at that viewport width.
 

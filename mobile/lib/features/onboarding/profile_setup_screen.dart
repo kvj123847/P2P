@@ -65,20 +65,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             ),
             const SizedBox(height: 24),
             Center(
-              child: Stack(
+              child: Column(
                 children: [
-                  InitialsAvatar(name: state.name, color: AppColors.primary, radius: 46),
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: GestureDetector(
-                      onTap: () => showSnack(context, 'Photo picker opens here (image_picker)'),
-                      child: const CircleAvatar(
-                        radius: 16,
-                        backgroundColor: AppColors.primary,
-                        child: Icon(Icons.camera_alt, size: 16, color: Colors.white),
-                      ),
-                    ),
+                  InitialsAvatar(
+                      name: state.name, color: AppColors.primary, radius: 46),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Profile photo upload is not available in this build.',
+                    style:
+                        TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                    textAlign: TextAlign.center,
                   ),
                 ],
               ),
@@ -100,7 +96,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               maxLines: 3,
             ),
             const SizedBox(height: 20),
-            Text(teaching ? 'Subjects you can teach' : 'Subjects you are interested in',
+            Text(
+                teaching
+                    ? 'Subjects you can teach'
+                    : 'Subjects you are interested in',
                 style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 10),
             Wrap(
@@ -111,7 +110,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 return FilterChip(
                   label: Text(s),
                   selected: sel,
-                  onSelected: (v) => setState(() => v ? _subjects.add(s) : _subjects.remove(s)),
+                  onSelected: (v) => setState(
+                      () => v ? _subjects.add(s) : _subjects.remove(s)),
                 );
               }).toList(),
             ),

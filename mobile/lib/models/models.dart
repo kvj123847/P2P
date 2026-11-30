@@ -27,7 +27,8 @@ extension UserRoleX on UserRole {
 enum AgeTier { school, college }
 
 extension AgeTierX on AgeTier {
-  String get label => this == AgeTier.school ? 'School (Under 18)' : 'College (18+)';
+  String get label =>
+      this == AgeTier.school ? 'School (Under 18)' : 'College (18+)';
   String get short => this == AgeTier.school ? 'School' : 'College';
 }
 
@@ -70,6 +71,7 @@ enum SessionStatus { upcoming, completed, cancelled }
 /// ---------- Models ----------
 
 class Tutor {
+  final String? avatarUrl;
   final String userId;
   final String id;
   final String name;
@@ -86,6 +88,7 @@ class Tutor {
 
   const Tutor({
     this.userId = '',
+    this.avatarUrl,
     required this.id,
     required this.name,
     required this.institution,
@@ -114,7 +117,12 @@ class Lesson {
   final String id;
   final String? videoUrl;
 
-  const Lesson({this.id = '', this.videoUrl, required this.title, required this.duration, this.body = ''});
+  const Lesson(
+      {this.id = '',
+      this.videoUrl,
+      required this.title,
+      required this.duration,
+      this.body = ''});
 }
 
 class Course {
@@ -236,6 +244,7 @@ class PaymentTransaction {
 /// A course / session a tutor submits to mentors for approval.
 class Submission {
   final String id;
+  final String contentId;
   final String title;
   final String tutorName;
   final String subject;
@@ -243,13 +252,16 @@ class Submission {
   final double price;
   final String description;
   final List<String> lessonTitles;
+  final List<Lesson> lessonDetails;
   final AgeTier tier;
   final DateTime submittedAt;
+  final bool published;
   ReviewStatus status;
   String? feedback;
 
   Submission({
     required this.id,
+    this.contentId = '',
     required this.title,
     required this.tutorName,
     required this.subject,
@@ -257,14 +269,17 @@ class Submission {
     required this.price,
     required this.description,
     required this.lessonTitles,
+    this.lessonDetails = const [],
     required this.tier,
     required this.submittedAt,
+    this.published = false,
     this.status = ReviewStatus.pending,
     this.feedback,
   });
 }
 
 class AppNotification {
+  final String id;
   final String title;
   final String body;
   final IconData icon;
@@ -272,6 +287,7 @@ class AppNotification {
   bool read;
 
   AppNotification({
+    this.id = '',
     required this.title,
     required this.body,
     required this.icon,

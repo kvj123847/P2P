@@ -24,6 +24,7 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
+  bool _unseen = false;
   bool _sending = false;
   bool _refreshing = false;
   String? _error;
@@ -32,6 +33,11 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(() {
+      if (_unseen && _scroll.position.extentAfter < 24) {
+        setState(() => _unseen = false);
+      }
+    });
     _controller.text = widget.initialText;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refresh();
@@ -52,6 +58,10 @@ class _ChatScreenState extends State<ChatScreen> {
   void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+          return;
+        }
         _scroll.animateTo(
           _scroll.position.maxScrollExtent,
           duration: const Duration(milliseconds: 250),
@@ -65,7 +75,15 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted || _refreshing) return;
     _refreshing = true;
     try {
+      final count = widget.thread.messages.length;
       await AppScope.read(context).refreshMessages(widget.thread);
+      if (mounted && widget.thread.messages.length > count) {
+        if (!_scroll.hasClients || _scroll.position.extentAfter < 72) {
+          _scrollToEnd();
+        } else {
+          setState(() => _unseen = true);
+        }
+      }
       if (mounted && _error != null) setState(() => _error = null);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -139,6 +157,11 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
           ),
+          if (_unseen)
+            TextButton.icon(
+                onPressed: _scrollToEnd,
+                icon: const Icon(Icons.arrow_downward),
+                label: const Text('New messages')),
           SafeArea(
             top: false,
             child: Container(

@@ -33,7 +33,8 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     final state = AppScope.read(context);
-    final error = await state.login(_emailController.text.trim(), _passwordController.text);
+    final error = await state.login(
+        _emailController.text.trim(), _passwordController.text);
     if (!mounted) return;
     setState(() => _loading = false);
     if (error != null) {
@@ -47,7 +48,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final Widget next = state.role == UserRole.mentor
         ? const MentorDashboard()
         : const MainShell();
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => next));
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute(builder: (_) => next));
   }
 
   @override
@@ -59,111 +61,122 @@ class _LoginScreenState extends State<LoginScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    const SizedBox(height: 40),
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primaryLight,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.school_rounded, size: 45, color: AppColors.primary),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Learn Share Grow',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Learn together. Teach each other.',
-                      style: TextStyle(color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(height: 40),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Welcome back',
-                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Sign in to continue learning',
-                        style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    CustomTextField(
-                      controller: _emailController,
-                      hint: 'Email address',
-                      icon: Icons.email_outlined,
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Enter your email address';
-                        final value = v.trim();
-                        final isEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value);
-                        if (!isEmail) return 'Enter a valid email address';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    CustomTextField(
-                      controller: _passwordController,
-                      hint: 'Password',
-                      icon: Icons.lock_outline,
-                      isPassword: true,
-                      validator: (v) {
-                        if (v == null || v.isEmpty) return 'Enter your password';
-                        if (v.length < 6) return 'Password must be at least 6 characters';
-                        return null;
-                      },
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
-                        ),
-                        child: const Text('Forgot Password?'),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    PrimaryButton(label: 'Sign in', onPressed: _login, loading: _loading),
-                    const SizedBox(height: 24),
-                    Wrap(
-                      alignment: WrapAlignment.center,
+              padding: const EdgeInsets.all(20),
+              child: AppCard(
+                  padding: const EdgeInsets.all(24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
                       children: [
-                        const Text("Don't have an account? "),
-                        GestureDetector(
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const SignupScreen()),
-                          ),
-                          child: const Text(
-                            'Sign Up',
+                        Row(children: [
+                          Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                  color: AppColors.deepNavy,
+                                  borderRadius: BorderRadius.circular(12)),
+                              child: const Icon(Icons.auto_stories,
+                                  color: Colors.white)),
+                          const SizedBox(width: 12),
+                          const Flexible(
+                              child: Text('Learn Share Grow',
+                                  style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700))),
+                        ]),
+                        const SizedBox(height: 32),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Welcome back',
                             style: TextStyle(
-                                color: AppColors.primary, fontWeight: FontWeight.w700),
+                                fontSize: 32, fontWeight: FontWeight.w800),
                           ),
                         ),
+                        const SizedBox(height: 6),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Sign in to continue learning',
+                            style: TextStyle(
+                                color: AppColors.textSecondary, fontSize: 15),
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        CustomTextField(
+                          controller: _emailController,
+                          hint: 'Email address',
+                          icon: Icons.email_outlined,
+                          keyboardType: TextInputType.emailAddress,
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) {
+                              return 'Enter your email address';
+                            }
+                            final value = v.trim();
+                            final isEmail =
+                                RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                    .hasMatch(value);
+                            if (!isEmail) return 'Enter a valid email address';
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          controller: _passwordController,
+                          hint: 'Password',
+                          icon: Icons.lock_outline,
+                          isPassword: true,
+                          validator: (v) {
+                            if (v == null || v.isEmpty) {
+                              return 'Enter your password';
+                            }
+                            if (v.length < 6) {
+                              return 'Password must be at least 6 characters';
+                            }
+                            return null;
+                          },
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => const ForgotPasswordScreen()),
+                            ),
+                            child: const Text('Forgot Password?'),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        PrimaryButton(
+                            label: 'Sign in',
+                            onPressed: _login,
+                            loading: _loading),
+                        const SizedBox(height: 24),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text("New to Learn Share Grow?"),
+                            TextButton(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => const SignupScreen()),
+                              ),
+                              child: const Text(
+                                'Create account',
+                                style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
                       ],
                     ),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
+                  )),
             ),
           ),
         ),

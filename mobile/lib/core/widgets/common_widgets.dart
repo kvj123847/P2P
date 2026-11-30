@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import '../constants/app_colors.dart';
 
@@ -23,7 +24,8 @@ class PrimaryButton extends StatelessWidget {
         ? const SizedBox(
             width: 22,
             height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+            child: CircularProgressIndicator(
+                strokeWidth: 2.4, color: Colors.white),
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
@@ -37,6 +39,32 @@ class PrimaryButton extends StatelessWidget {
           );
     return ElevatedButton(
       onPressed: loading ? null : onPressed,
+      style: ElevatedButton.styleFrom(
+        animationDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : AppTheme.fast,
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: AppColors.border,
+        disabledForegroundColor: AppColors.textSecondary,
+        minimumSize: const Size.fromHeight(52),
+        elevation: 0,
+        textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+              fontSize: 16,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+            ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ).copyWith(
+        overlayColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) {
+            return AppColors.pressedPrimary.withValues(alpha: 0.28);
+          }
+          return null;
+        }),
+      ),
       child: child,
     );
   }
@@ -87,8 +115,11 @@ class _CustomTextFieldState extends State<CustomTextField> {
             : Icon(widget.icon, color: AppColors.textSecondary),
         suffixIcon: widget.isPassword
             ? IconButton(
+                tooltip: _obscure ? 'Show password' : 'Hide password',
                 icon: Icon(
-                  _obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  _obscure
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
                   color: AppColors.textSecondary,
                 ),
                 onPressed: () => setState(() => _obscure = !_obscure),
@@ -116,7 +147,8 @@ class SectionHeader extends StatelessWidget {
   final String? action;
   final VoidCallback? onAction;
 
-  const SectionHeader({super.key, required this.title, this.action, this.onAction});
+  const SectionHeader(
+      {super.key, required this.title, this.action, this.onAction});
 
   @override
   Widget build(BuildContext context) {
@@ -135,8 +167,12 @@ class SectionHeader extends StatelessWidget {
             ),
           ),
           if (action != null)
-            GestureDetector(
-              onTap: onAction,
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
               child: Text(
                 action!,
                 style: const TextStyle(
@@ -153,6 +189,7 @@ class SectionHeader extends StatelessWidget {
 
 /// Circle avatar with initials (no network images needed).
 class InitialsAvatar extends StatelessWidget {
+  final String? photoUrl;
   final String name;
   final Color color;
   final double radius;
@@ -163,6 +200,7 @@ class InitialsAvatar extends StatelessWidget {
     required this.name,
     required this.color,
     this.radius = 24,
+    this.photoUrl,
     this.online = false,
   });
 
@@ -171,7 +209,7 @@ class InitialsAvatar extends StatelessWidget {
     return parts
         .where((p) => p.isNotEmpty)
         .take(2)
-        .map((p) => p[0])
+        .map((p) => p.characters.first)
         .join()
         .toUpperCase();
   }
@@ -182,6 +220,11 @@ class InitialsAvatar extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         CircleAvatar(
+          foregroundImage: photoUrl != null && photoUrl!.isNotEmpty
+              ? NetworkImage(photoUrl!)
+              : null,
+          onForegroundImageError:
+              photoUrl != null && photoUrl!.isNotEmpty ? (_, __) {} : null,
           radius: radius,
           backgroundColor: color.withAlpha(40),
           child: Text(
@@ -218,7 +261,8 @@ class StatusChip extends StatelessWidget {
   final Color color;
   final IconData? icon;
 
-  const StatusChip({super.key, required this.label, required this.color, this.icon});
+  const StatusChip(
+      {super.key, required this.label, required this.color, this.icon});
 
   @override
   Widget build(BuildContext context) {
@@ -235,10 +279,12 @@ class StatusChip extends StatelessWidget {
             Icon(icon, size: 14, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
+          Flexible(
+              child: Text(
             label,
-            style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
-          ),
+            style: TextStyle(
+                color: color, fontSize: 12, fontWeight: FontWeight.w600),
+          )),
         ],
       ),
     );
@@ -264,14 +310,14 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: color ?? Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.border),
           ),
           child: child,
@@ -309,7 +355,7 @@ class SelectableCard extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: selected ? accent.withAlpha(20) : Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected ? accent : AppColors.border,
             width: selected ? 2 : 1,
@@ -386,7 +432,8 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 16),
             Text(title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             Text(message,
                 textAlign: TextAlign.center,
@@ -411,7 +458,8 @@ class InfoRow extends StatelessWidget {
   final String value;
   final bool bold;
 
-  const InfoRow({super.key, required this.label, required this.value, this.bold = false});
+  const InfoRow(
+      {super.key, required this.label, required this.value, this.bold = false});
 
   @override
   Widget build(BuildContext context) {

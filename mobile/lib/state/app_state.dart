@@ -140,16 +140,15 @@ class AppState extends ChangeNotifier {
         ? AgeTier.school
         : AgeTier.college;
     final roles = (user['roles'] as List<dynamic>?) ?? const [];
-    final roleNames = roles
-        .map((item) => item is Map ? item['role'] : item)
-        .toSet();
+    final roleNames =
+        roles.map((item) => item is Map ? item['role'] : item).toSet();
     role = roleNames.contains('MENTOR')
         ? UserRole.mentor
         : roleNames.contains('TUTOR') && roleNames.contains('LEARNER')
             ? UserRole.both
             : roleNames.contains('TUTOR')
-            ? UserRole.tutor
-            : UserRole.learner;
+                ? UserRole.tutor
+                : UserRole.learner;
   }
 
   Future<void> loadHome() async {
@@ -157,7 +156,9 @@ class AppState extends ChangeNotifier {
     loading = true;
     errorMessage = null;
     notifyListeners();
-    Future<void> load(String path, void Function(Map<String, dynamic>) apply) async {
+    if (role == UserRole.mentor) submissions.clear();
+    Future<void> load(
+        String path, void Function(Map<String, dynamic>) apply) async {
       try {
         final data = await _api.getCore(path);
         if (generation == _homeGeneration) apply(data);
@@ -165,18 +166,41 @@ class AppState extends ChangeNotifier {
         if (generation == _homeGeneration) errorMessage = error.message;
       }
     }
+
     await Future.wait([
-      load(Endpoints.profile, (data) => _applyUser(data['data'] as Map<String, dynamic>)),
-      load(Endpoints.tutors, (data) => _tutors..clear()..addAll(_mapTutors(data))),
+      load(Endpoints.profile,
+          (data) => _applyUser(data['data'] as Map<String, dynamic>)),
+      load(
+          Endpoints.tutors,
+          (data) => _tutors
+            ..clear()
+            ..addAll(_mapTutors(data))),
       load(Endpoints.courses, (data) {
-        _courses..clear()..addAll(_mapCourses(data));
-        enrolledCourseIds..clear()..addAll(_dataList(data)
-          .where((row) => (row['enrollments'] as List?)?.isNotEmpty == true)
-          .map((row) => row['id'] as String));
+        _courses
+          ..clear()
+          ..addAll(_mapCourses(data));
+        enrolledCourseIds
+          ..clear()
+          ..addAll(_dataList(data)
+              .where((row) => (row['enrollments'] as List?)?.isNotEmpty == true)
+              .map((row) => row['id'] as String));
       }),
       load('/sessions/mine', (data) => sessions = _mapSessions(data)),
       load(Endpoints.chats, _applyInbox),
       load(Endpoints.notifications, _mapNotifications),
+      if (role == UserRole.mentor) ...[
+        load('/mentor/queue', (data) {
+          submissions.addAll(_mapSubmissions(data));
+        }),
+        load('/mentor/history', (data) {
+          submissions.addAll(_mapSubmissions(data));
+        }),
+      ] else if (role.canTeach)
+        load('/mentor/my-submissions', (data) {
+          submissions
+            ..clear()
+            ..addAll(_mapSubmissions(data));
+        }),
     ]);
     if (generation == _homeGeneration) {
       loading = false;
@@ -185,14 +209,46 @@ class AppState extends ChangeNotifier {
   }
 
   Future<String> requestReset(String email) async {
-    final response = await _api.postCore('/auth/forgot-password', body: {'email': email});
+    final response =
+        await _api.postCore('/auth/forgot-password', body: {'email': email});
     return response['message'] as String;
   }
 
-  void setRole(UserRole r) {
-    role = r;
-    teachingMode = r == UserRole.tutor;
-    notifyListeners();
+  Future<String?> setRole(UserRole r) async {
+    if (!isLoggedIn) {
+      role = r;
+      teachingMode = r == UserRole.tutor;
+      notifyListeners();
+      return null;
+    }
+    if (r == UserRole.mentor) return 'Mentor access cannot be self-assigned';
+
+    final desired = <String>{
+      if (r.canLearn) 'LEARNER',
+      if (r.canTeach) 'TUTOR',
+    };
+    try {
+      final response = await _api.getCore('/roles/me');
+      final data = response['data'] as Map<String, dynamic>;
+      final records = data['roles'] as List? ?? const [];
+      final current = records
+          .whereType<Map>()
+          .map((record) => record['role']?.toString())
+          .whereType<String>()
+          .toSet();
+      for (final roleName in desired.difference(current)) {
+        await _api.postCore('/roles/me', body: {'role': roleName});
+      }
+      for (final roleName in current.difference(desired)) {
+        await _api.deleteCore('/roles/me/$roleName');
+      }
+      teachingMode = r == UserRole.tutor;
+      await loadHome();
+      return null;
+    } on ApiException catch (error) {
+      await loadHome();
+      return error.message;
+    }
   }
 
   void setTier(AgeTier t) {
@@ -212,11 +268,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateProfile({String? newName, String? newInstitution, String? newBio}) {
-    if (newName != null && newName.trim().isNotEmpty) name = newName.trim();
-    if (newInstitution != null) institution = newInstitution;
-    if (newBio != null) bio = newBio;
-    notifyListeners();
+  Future<String?> updateProfile(
+      {required String newName, required String newBio}) async {
+    final parts = newName.trim().split(RegExp(r'\s+'));
+    if (parts.length < 2 || parts.first.isEmpty) {
+      return 'Enter your first and last name';
+    }
+    try {
+      final response = await _api.putCore(Endpoints.profile, body: {
+        'firstName': parts.first,
+        'lastName': parts.sublist(1).join(' '),
+        'bio': newBio.trim(),
+      });
+      _applyUser(response['data'] as Map<String, dynamic>);
+      notifyListeners();
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
+    }
   }
 
   void toggleTeachingMode(bool value) {
@@ -285,20 +354,43 @@ class AppState extends ChangeNotifier {
     final response = await _api.getCore('/courses/${summary.id}');
     final data = response['data'] as Map<String, dynamic>;
     final rows = (data['lessons'] as List? ?? []).whereType<Map>().toList();
-    final lessons = rows.map((row) => Lesson(id: row['id'], title: row['title'],
-      body: row['content'] ?? '', videoUrl: row['videoUrl'], duration: '')).toList();
-    completedLessons[summary.id] = {for (var i = 0; i < rows.length; i++)
-      if ((rows[i]['progress'] as List? ?? []).any((p) => p['completedAt'] != null)) i};
-    return Course(id: summary.id, title: data['title'], tutorId: summary.tutorId,
-      tutorName: summary.tutorName, subject: data['subject'], description: data['description'],
-      type: lessons.any((l) => l.videoUrl != null) ? CourseType.video : CourseType.text,
-      lessons: lessons, price: _asDouble(data['price']), rating: summary.rating,
-      students: summary.students, tier: summary.tier, color: summary.color, icon: summary.icon);
+    final lessons = rows
+        .map((row) => Lesson(
+            id: row['id'],
+            title: row['title'],
+            body: row['content'] ?? '',
+            videoUrl: row['videoUrl'],
+            duration: ''))
+        .toList();
+    completedLessons[summary.id] = {
+      for (var i = 0; i < rows.length; i++)
+        if ((rows[i]['progress'] as List? ?? [])
+            .any((p) => p['completedAt'] != null))
+          i
+    };
+    return Course(
+        id: summary.id,
+        title: data['title'],
+        tutorId: summary.tutorId,
+        tutorName: summary.tutorName,
+        subject: data['subject'],
+        description: data['description'],
+        type: lessons.any((l) => l.videoUrl != null)
+            ? CourseType.video
+            : CourseType.text,
+        lessons: lessons,
+        price: _asDouble(data['price']),
+        rating: summary.rating,
+        students: summary.students,
+        tier: summary.tier,
+        color: summary.color,
+        icon: summary.icon);
   }
 
   Future<void> markLessonDone(Course c, int index) async {
-    await _api.patchCore('/courses/${c.id}/lessons/${c.lessons[index].id}/progress',
-      body: {'completed': true});
+    await _api.patchCore(
+        '/courses/${c.id}/lessons/${c.lessons[index].id}/progress',
+        body: {'completed': true});
     completedLessons.putIfAbsent(c.id, () => <int>{}).add(index);
     notifyListeners();
   }
@@ -333,25 +425,41 @@ class AppState extends ChangeNotifier {
         ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
 
   Future<List<Session>> availableSlots(String tutorId) async {
-    final response = await _api.getCore(Endpoints.sessions, query: {'tutorId': tutorId});
+    final response =
+        await _api.getCore(Endpoints.sessions, query: {'tutorId': tutorId});
     return _mapSessions(response).where((s) => s.price == 0).toList();
   }
 
   Future<void> bookSession(Session slot) async {
-    await _api.postCore('/sessions/${slot.id}/book', body: {});
+    final response = await _api.postCore('/sessions/${slot.id}/book', body: {});
+    final data = response['data'];
+    final booking = data is Map ? data['booking'] : null;
+    if (booking is! Map || booking['status'] != 'CONFIRMED') {
+      throw const ApiException(422, 'Confirmation is unavailable. Check Sessions before trying again.');
+    }
     await loadHome();
   }
 
   Future<void> createTeachingSession({
-    required String title, required SessionType type, required DateTime when,
-    required int minutes, required double price,
+    required String title,
+    required SessionType type,
+    required DateTime when,
+    required int minutes,
+    required double price,
   }) async {
-    if (price != 0) throw const ApiException(400, 'Only free sessions are available during the pilot');
+    if (price != 0) {
+      throw const ApiException(
+          400, 'Only free sessions are available during the pilot');
+    }
     await _api.postCore(Endpoints.sessions, body: {
-      'title': title, 'description': 'Peer tutoring on $title.',
+      'title': title,
+      'description': 'Peer tutoring on $title.',
       'sessionType': type == SessionType.group ? 'GROUP' : 'ONE_ON_ONE',
-      'subject': interests.firstOrNull ?? title, 'price': 0, 'currency': 'INR',
-      'scheduledAt': when.toUtc().toIso8601String(), 'durationMinutes': minutes,
+      'subject': interests.firstOrNull ?? title,
+      'price': 0,
+      'currency': 'INR',
+      'scheduledAt': when.toUtc().toIso8601String(),
+      'durationMinutes': minutes,
     });
     await loadHome();
   }
@@ -360,10 +468,17 @@ class AppState extends ChangeNotifier {
   // Chat
   // ======================================================
 
-  void _applyInbox(Map<String,dynamic> response) {
-    chats = _dataList(response).map((row) => ChatThread(id: row['id'], peerId: row['peerId'] ?? '',
-      name: row['name'] ?? 'Peer', subtitle: row['preview'] ?? '', color: Colors.blue, messages: [],
-      unread: row['unread'] ?? 0)).toList();
+  void _applyInbox(Map<String, dynamic> response) {
+    chats = _dataList(response)
+        .map((row) => ChatThread(
+            id: row['id'],
+            peerId: row['peerId'] ?? '',
+            name: row['name'] ?? 'Peer',
+            subtitle: row['preview'] ?? '',
+            color: Colors.blue,
+            messages: [],
+            unread: row['unread'] ?? 0))
+        .toList();
   }
 
   Future<void> refreshInbox() async {
@@ -377,10 +492,17 @@ class AppState extends ChangeNotifier {
   Future<ChatThread> openChatWith(Tutor tutor) async {
     final existing = chats.where((c) => c.peerId == tutor.userId).firstOrNull;
     if (existing != null) return existing;
-    final result = await _api.postCore(Endpoints.chats, body: {'participantIds': [tutor.userId]});
-    final thread = ChatThread(id: result['data']['id'], peerId: tutor.userId, name: tutor.name,
-      subtitle: tutor.subjects.join(', '), color: tutor.avatarColor, messages: []);
-    chats.insert(0,thread);
+    final result = await _api.postCore(Endpoints.chats, body: {
+      'participantIds': [tutor.userId]
+    });
+    final thread = ChatThread(
+        id: result['data']['id'],
+        peerId: tutor.userId,
+        name: tutor.name,
+        subtitle: tutor.subjects.join(', '),
+        color: tutor.avatarColor,
+        messages: []);
+    chats.insert(0, thread);
     notifyListeners();
     return thread;
   }
@@ -388,15 +510,20 @@ class AppState extends ChangeNotifier {
   Future<void> refreshMessages(ChatThread thread) async {
     final path = '/conversations/${thread.id}';
     final response = await _api.getCore('$path/messages');
-    thread.messages..clear()..addAll(_dataList(response).reversed.map((row) =>
-      ChatMessage(text: row['content'], time: DateTime.parse(row['createdAt']).toLocal(), isMe: row['senderId'] == accountId)));
+    thread.messages
+      ..clear()
+      ..addAll(_dataList(response).reversed.map((row) => ChatMessage(
+          text: row['content'],
+          time: DateTime.parse(row['createdAt']).toLocal(),
+          isMe: row['senderId'] == accountId)));
     await _api.postCore('$path/read', body: {});
     thread.unread = 0;
     notifyListeners();
   }
 
   Future<void> sendMessage(ChatThread thread, String text) async {
-    await _api.postCore('/conversations/${thread.id}/messages', body: {'content': text});
+    await _api.postCore('/conversations/${thread.id}/messages',
+        body: {'content': text});
   }
 
   int get unreadChats => chats.fold(0, (sum, c) => sum + c.unread);
@@ -414,73 +541,60 @@ class AppState extends ChangeNotifier {
   List<Submission> get reviewedSubmissions =>
       submissions.where((s) => s.status != ReviewStatus.pending).toList();
 
-  void submitForReview({
+  Future<String?> submitForReview({
     required String title,
     required String subject,
-    required CourseType type,
-    required double price,
     required String description,
-    required List<String> lessonTitles,
-  }) {
-    submissions.insert(
-      0,
-      Submission(
-        id: 'sub${DateTime.now().millisecondsSinceEpoch}',
-        title: title,
-        tutorName: name,
-        subject: subject,
-        type: type,
-        price: price,
-        description: description,
-        lessonTitles: lessonTitles,
-        tier: tier,
-        submittedAt: DateTime.now(),
-      ),
-    );
-    _notify('Submitted for review',
-        '"$title" was sent to mentors. You\'ll be notified after review.',
-        Icons.hourglass_top);
-    notifyListeners();
+    required List<Lesson> lessons,
+  }) async {
+    try {
+      await _api.postCore('/mentor/submit-course', body: {
+        'title': title,
+        'subject': subject,
+        'price': 0,
+        'description': description,
+        'lessons': [
+          for (final lesson in lessons)
+            {
+              'title': lesson.title,
+              'content': lesson.body,
+              if (lesson.videoUrl != null) 'videoUrl': lesson.videoUrl,
+            },
+        ],
+      });
+      await loadHome();
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
+    }
   }
 
-  void reviewSubmission(Submission s, {required bool approve, String? feedback}) {
-    s.status = approve ? ReviewStatus.approved : ReviewStatus.rejected;
-    s.feedback = (feedback == null || feedback.trim().isEmpty)
-        ? (approve ? 'Approved. Great work!' : 'Please revise and resubmit.')
-        : feedback.trim();
-    if (approve) {
-      _courses.add(Course(
-        id: 'pub_${s.id}',
-        title: s.title,
-        tutorId: 'me',
-        tutorName: s.tutorName,
-        subject: s.subject,
-        type: s.type,
-        price: s.price,
-        rating: 0,
-        students: 0,
-        description: s.description,
-        lessons: [
-          for (final t in s.lessonTitles)
-            Lesson(
-              title: t,
-              duration: s.type == CourseType.video ? '10:00' : '5 min read',
-              body: 'Content for "$t" will appear here once the tutor uploads it.',
-            ),
-        ],
-        tier: s.tier,
-        color: const Color(0xFF1565C0),
-        icon: s.type == CourseType.video
-            ? Icons.play_circle_outline
-            : Icons.article_outlined,
-      ));
+  Future<String?> reviewSubmission(
+    Submission s, {
+    required bool approve,
+    String? feedback,
+  }) async {
+    try {
+      await _api.patchCore(
+        '/mentor/${s.id}/${approve ? 'approve' : 'reject'}',
+        body: {'feedback': feedback?.trim() ?? ''},
+      );
+      await loadHome();
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
     }
-    _notify(
-      approve ? 'Content approved' : 'Content needs changes',
-      '"${s.title}" was ${approve ? 'approved and is now live' : 'returned with feedback'}.',
-      approve ? Icons.verified_outlined : Icons.feedback_outlined,
-    );
-    notifyListeners();
+  }
+
+  Future<String?> publishSubmission(Submission submission) async {
+    if (submission.contentId.isEmpty) return 'Course details are unavailable';
+    try {
+      await _api.postCore('/mentor/COURSE/${submission.contentId}/publish');
+      await loadHome();
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
+    }
   }
 
   // ======================================================
@@ -533,10 +647,26 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<String?> markNotificationRead(AppNotification notification) async {
+    if (notification.read) return null;
+    if (notification.id.isEmpty) {
+      return 'Notification details are unavailable';
+    }
+    try {
+      await _api.patchCore('/notifications/${notification.id}/read', body: {});
+      notification.read = true;
+      notifyListeners();
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
+    }
+  }
+
   void _notify(String title, String body, IconData icon) {
     notifications.insert(
       0,
-      AppNotification(title: title, body: body, icon: icon, time: DateTime.now()),
+      AppNotification(
+          title: title, body: body, icon: icon, time: DateTime.now()),
     );
   }
 
@@ -548,82 +678,159 @@ class AppState extends ChangeNotifier {
   }
 
   List<Tutor> _mapTutors(Map<String, dynamic> response) {
-    return _dataList(response).map((item) {
-      final first = item['firstName']?.toString() ?? '';
-      final last = item['lastName']?.toString() ?? '';
-      return Tutor(
-        userId: item['userId']?.toString() ?? '',
-        id: item['tutorId']?.toString() ?? '',
-        name: '$first $last'.trim(),
-        institution: '',
-        subjects: (item['subjects'] as List<dynamic>?)?.whereType<String>().toList() ?? const [],
-        rating: _asDouble(item['averageRating'] ?? item['avgRating']),
-        reviews: _asInt(item['totalReviews'] ?? item['reviewCount']),
-        sessionsTaught: 0,
-        pricePerHour: _asDouble(item['hourlyRate']),
-        bio: item['bio']?.toString() ?? '',
-        tier: tier,
-        avatarColor: Colors.blue,
-        online: false,
-      );
-    }).where((tutor) => tutor.id.isNotEmpty).toList();
+    return _dataList(response)
+        .map((item) {
+          final first = item['firstName']?.toString() ?? '';
+          final last = item['lastName']?.toString() ?? '';
+          return Tutor(
+            userId: item['userId']?.toString() ?? '',
+            avatarUrl: item['avatarUrl']?.toString(),
+            id: item['tutorId']?.toString() ?? '',
+            name: '$first $last'.trim(),
+            institution: '',
+            subjects: (item['subjects'] as List<dynamic>?)
+                    ?.whereType<String>()
+                    .toList() ??
+                const [],
+            rating: _asDouble(item['averageRating'] ?? item['avgRating']),
+            reviews: _asInt(item['totalReviews'] ?? item['reviewCount']),
+            sessionsTaught: 0,
+            pricePerHour: _asDouble(item['hourlyRate']),
+            bio: item['bio']?.toString() ?? '',
+            tier: tier,
+            avatarColor: Colors.blue,
+            online: false,
+          );
+        })
+        .where((tutor) => tutor.id.isNotEmpty)
+        .toList();
   }
 
   List<Course> _mapCourses(Map<String, dynamic> response) {
-    return _dataList(response).map((item) {
-      final tutor = item['tutor'] as Map<String, dynamic>?;
-      final tutorUser = tutor?['user'] as Map<String, dynamic>?;
-      return Course(
-        id: item['id']?.toString() ?? '',
-        title: item['title']?.toString() ?? '',
-        tutorId: item['tutorId']?.toString() ?? '',
-        tutorName: '${tutorUser?['firstName'] ?? ''} ${tutorUser?['lastName'] ?? ''}'.trim(),
-        subject: item['subject']?.toString() ?? '',
-        type: CourseType.text,
-        price: _asDouble(item['price']),
-        rating: 0,
-        students: 0,
-        description: item['description']?.toString() ?? '',
-        lessons: const [],
-        tier: tier,
-        color: Colors.blue,
-        icon: Icons.menu_book_outlined,
-      );
-    }).where((course) => course.id.isNotEmpty).toList();
+    return _dataList(response)
+        .map((item) {
+          final tutor = item['tutor'] as Map<String, dynamic>?;
+          final tutorUser = tutor?['user'] as Map<String, dynamic>?;
+          return Course(
+            id: item['id']?.toString() ?? '',
+            title: item['title']?.toString() ?? '',
+            tutorId: item['tutorId']?.toString() ?? '',
+            tutorName:
+                '${tutorUser?['firstName'] ?? ''} ${tutorUser?['lastName'] ?? ''}'
+                    .trim(),
+            subject: item['subject']?.toString() ?? '',
+            type: CourseType.text,
+            price: _asDouble(item['price']),
+            rating: 0,
+            students: 0,
+            description: item['description']?.toString() ?? '',
+            lessons: const [],
+            tier: tier,
+            color: Colors.blue,
+            icon: Icons.menu_book_outlined,
+          );
+        })
+        .where((course) => course.id.isNotEmpty)
+        .toList();
+  }
+
+  List<Submission> _mapSubmissions(Map<String, dynamic> response) {
+    final value = response['data'];
+    final rows = value is List
+        ? value.whereType<Map<String, dynamic>>().toList()
+        : value is Map<String, dynamic> && value['reviews'] is List
+            ? (value['reviews'] as List)
+                .whereType<Map<String, dynamic>>()
+                .toList()
+            : <Map<String, dynamic>>[];
+    return rows
+        .where((row) => row['contentType'] == 'COURSE')
+        .map((row) {
+          final rawLessons = row['lessons'];
+          final lessonDetails = rawLessons is List
+              ? rawLessons.whereType<Map>().map((lesson) {
+                  return Lesson(
+                    id: lesson['id']?.toString() ?? '',
+                    title: lesson['title']?.toString() ?? '',
+                    body: lesson['content']?.toString() ?? '',
+                    videoUrl: lesson['videoUrl']?.toString(),
+                    duration: '',
+                  );
+                }).toList()
+              : <Lesson>[];
+          final submittedAt =
+              DateTime.tryParse(row['createdAt']?.toString() ?? '');
+          final status = switch (row['status']?.toString()) {
+            'APPROVED' => ReviewStatus.approved,
+            'REJECTED' => ReviewStatus.rejected,
+            'PENDING_REVIEW' => ReviewStatus.pending,
+            _ => ReviewStatus.draft,
+          };
+          return Submission(
+            id: row['id']?.toString() ?? '',
+            contentId: row['contentId']?.toString() ?? '',
+            title: row['contentTitle']?.toString() ?? 'Untitled course',
+            tutorName: row['tutorName']?.toString() ?? '',
+            subject: row['subject']?.toString() ?? '',
+            type: lessonDetails.any((lesson) => lesson.videoUrl != null)
+                ? CourseType.video
+                : CourseType.text,
+            price: _asDouble(row['price']),
+            description: row['contentDescription']?.toString() ?? '',
+            lessonTitles: lessonDetails.map((lesson) => lesson.title).toList(),
+            lessonDetails: lessonDetails,
+            tier: row['ageTier']?.toString().toUpperCase() == 'SCHOOL'
+                ? AgeTier.school
+                : AgeTier.college,
+            submittedAt: submittedAt?.toLocal() ?? DateTime.now(),
+            status: status,
+            feedback: row['feedback']?.toString(),
+            published: row['published'] == true,
+          );
+        })
+        .where((submission) => submission.id.isNotEmpty)
+        .toList();
   }
 
   List<Session> _mapSessions(Map<String, dynamic> response) {
-    return _dataList(response).map((item) {
-      final status = item['status']?.toString() == 'COMPLETED'
-          ? SessionStatus.completed
-          : item['status']?.toString() == 'CANCELLED'
-              ? SessionStatus.cancelled
-              : SessionStatus.upcoming;
-      return Session(
-        id: item['id']?.toString() ?? '',
-        title: item['title']?.toString() ?? '',
-        tutorName: item['tutorName']?.toString() ?? '',
-        subject: item['subject']?.toString() ?? '',
-        type: item['sessionType']?.toString() == 'GROUP'
-            ? SessionType.group
-            : SessionType.oneToOne,
-        dateTime: DateTime.tryParse(item['scheduledAt']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
-        durationMinutes: _asInt(item['durationMinutes']),
-        participants: _asInt(item['maxParticipants'], 1),
-        status: status,
-        price: _asDouble(item['price']),
-      );
-    }).where((session) => session.id.isNotEmpty).toList();
+    return _dataList(response)
+        .map((item) {
+          final status = item['status']?.toString() == 'COMPLETED'
+              ? SessionStatus.completed
+              : item['status']?.toString() == 'CANCELLED'
+                  ? SessionStatus.cancelled
+                  : SessionStatus.upcoming;
+          return Session(
+            id: item['id']?.toString() ?? '',
+            title: item['title']?.toString() ?? '',
+            tutorName: item['tutorName']?.toString() ?? '',
+            subject: item['subject']?.toString() ?? '',
+            type: item['sessionType']?.toString() == 'GROUP'
+                ? SessionType.group
+                : SessionType.oneToOne,
+            dateTime: DateTime.tryParse(item['scheduledAt']?.toString() ?? '')
+                    ?.toLocal() ??
+                DateTime.now(),
+            durationMinutes: _asInt(item['durationMinutes']),
+            participants: _asInt(item['maxParticipants'], 1),
+            status: status,
+            price: _asDouble(item['price']),
+          );
+        })
+        .where((session) => session.id.isNotEmpty)
+        .toList();
   }
 
   void _mapNotifications(Map<String, dynamic> response) {
     notifications
       ..clear()
       ..addAll(_dataList(response).map((item) => AppNotification(
+            id: item['id']?.toString() ?? '',
             title: item['title']?.toString() ?? 'Notification',
             body: item['body']?.toString() ?? '',
             icon: Icons.notifications_outlined,
-            time: DateTime.tryParse(item['createdAt']?.toString() ?? '') ?? DateTime.now(),
+            time: DateTime.tryParse(item['createdAt']?.toString() ?? '') ??
+                DateTime.now(),
             read: item['isRead'] == true,
           )));
   }
@@ -662,6 +869,8 @@ double _asDouble(dynamic v, [double fallback = 0]) {
 
 int _asInt(dynamic v, [int fallback = 0]) {
   if (v is num) return v.toInt();
-  if (v is String) return int.tryParse(v) ?? double.tryParse(v)?.toInt() ?? fallback;
+  if (v is String) {
+    return int.tryParse(v) ?? double.tryParse(v)?.toInt() ?? fallback;
+  }
   return fallback;
 }

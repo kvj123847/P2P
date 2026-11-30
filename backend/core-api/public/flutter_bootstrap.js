@@ -34,15 +34,11 @@ addEventListener("message", eventListener);
 if (!window._flutter) {
   window._flutter = {};
 }
-_flutter.buildConfig = {"engineRevision":"ef0cd000916d64fa0c5d09cc809fa7ad244a5767","builds":[{"compileTarget":"dart2js","renderer":"canvaskit","mainJsPath":"main.dart.js"}]};
+_flutter.buildConfig = {"engineRevision":"ef0cd000916d64fa0c5d09cc809fa7ad244a5767","builds":[{"compileTarget":"dart2js","renderer":"canvaskit","mainJsPath":"main.dart.js"}],"useLocalCanvasKit":true};
 
 
 _flutter.loader.load({
-  config: {
-    canvasKitBaseUrl: "/canvaskit/",
-    useLocalCanvasKit: true
-  },
   serviceWorkerSettings: {
-    serviceWorkerVersion: "1444353128"
+    serviceWorkerVersion: "3333848512"
   }
 });

@@ -7,6 +7,27 @@ branch has a redesigned Flutter flow and several client-to-Core-API integrations
 but important publishing, moderation, persistence, payment, deployment, and
 device-verification work remains.
 
+## UI follow-up after the learner booking redesign
+
+The first implemented journey is Learner Home, Explore, tutor profile, slot
+selection, review, confirmation, and Sessions. Tutor availability and booking
+still use the existing free-session endpoints.
+
+- Add a learner-entered booking topic when the booking API can store it and
+  show it to the tutor. The review currently shows the tutor's published topic.
+- Finish the remaining role-specific layouts, including grouped onboarding,
+  desktop mentor queue and preview, tutor drafts and feedback, pre-call camera
+  preview and permission recovery, and settings groups.
+- Finish the course detail section navigation and desktop enrollment panel,
+  desktop reader syllabus, lesson-linked chat references, and persisted resume.
+- Add the remaining thumbnail/avatar transitions, booking sheet motion,
+  completion and delivery feedback. Profile scrolling on representative Android
+  hardware and test TalkBack, Malayalam names, and the software keyboard.
+- Exercise the new, upcoming-session, and returning learner states against
+  seeded staging accounts, including stale slots, booking retries, and both
+  participants' calendars. Verify video, chat delivery and checkout with their
+  required services and devices.
+
 ## Verified locally
 
 - The sign-in, learner Home, Explore, tutor profile, booking, lesson, tutor Home,

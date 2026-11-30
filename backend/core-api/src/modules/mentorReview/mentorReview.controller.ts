@@ -3,17 +3,43 @@
  * @description Controller for mentor review queue, approvals, rejections, and tutor submissions.
  */
 
-import { Request, Response, NextFunction } from 'express';
-import { MentorReviewService } from './mentorReview.service';
-import { ApiError } from '@/middleware/errorHandler';
+import { Request, Response, NextFunction } from "express";
+import { MentorReviewService } from "./mentorReview.service";
+import { ApiError } from "@/middleware/errorHandler";
 
 const mentorReviewService = new MentorReviewService();
 
 export class MentorReviewController {
+  async createAndSubmitCourse(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      if (!req.user) return next(ApiError.unauthorized());
+      const result = await mentorReviewService.createAndSubmitCourse(
+        req.user.id,
+        req.body,
+        req,
+      );
+      res.status(201).json({
+        success: true,
+        message: "Course submitted for mentor review",
+        data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   /**
    * POST /api/v1/mentor/reviews/submit
    */
-  async submitForReview(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async submitForReview(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
       if (!req.user) return next(ApiError.unauthorized());
       const { contentId, contentType } = req.body;
@@ -25,7 +51,7 @@ export class MentorReviewController {
       );
       res.status(201).json({
         success: true,
-        message: 'Content submitted for mentor review',
+        message: "Content submitted for mentor review",
         data: { review },
       });
     } catch (err) {
@@ -36,10 +62,16 @@ export class MentorReviewController {
   /**
    * GET /api/v1/mentor/reviews/queue
    */
-  async getReviewQueue(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async getReviewQueue(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
       const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
-      const pageSize = req.query.pageSize ? parseInt(req.query.pageSize as string, 10) : 20;
+      const pageSize = req.query.pageSize
+        ? parseInt(req.query.pageSize as string, 10)
+        : 20;
 
       const result = await mentorReviewService.getReviewQueue(page, pageSize);
       res.status(200).json({
@@ -54,7 +86,11 @@ export class MentorReviewController {
   /**
    * PATCH /api/v1/mentor/reviews/:reviewId/approve
    */
-  async approveReview(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async approveReview(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
       if (!req.user) return next(ApiError.unauthorized());
       const { reviewId } = req.params;
@@ -68,7 +104,7 @@ export class MentorReviewController {
       );
       res.status(200).json({
         success: true,
-        message: 'Review approved. Content is now eligible for publishing.',
+        message: "Review approved. Content is now eligible for publishing.",
         data: { review },
       });
     } catch (err) {
@@ -79,7 +115,11 @@ export class MentorReviewController {
   /**
    * PATCH /api/v1/mentor/reviews/:reviewId/reject
    */
-  async rejectReview(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async rejectReview(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
       if (!req.user) return next(ApiError.unauthorized());
       const { reviewId } = req.params;
@@ -93,7 +133,7 @@ export class MentorReviewController {
       );
       res.status(200).json({
         success: true,
-        message: 'Review rejected. Feedback sent to tutor.',
+        message: "Review rejected. Feedback sent to tutor.",
         data: { review },
       });
     } catch (err) {
@@ -104,18 +144,28 @@ export class MentorReviewController {
   /**
    * POST /api/v1/mentor/reviews/:contentType/:contentId/publish
    */
-  async publishContent(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async publishContent(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
       if (!req.user) return next(ApiError.unauthorized());
       const { contentType, contentId } = req.params as {
-        contentType: 'COURSE' | 'SESSION';
+        contentType: "COURSE" | "SESSION";
         contentId: string;
       };
 
-      await mentorReviewService.publishContent(contentId, contentType, req.user.id, req);
+      await mentorReviewService.publishContent(
+        contentId,
+        contentType,
+        req.user.id,
+        req,
+      );
       res.status(200).json({
         success: true,
-        message: 'Content successfully published and is now visible in the learning library.',
+        message:
+          "Content successfully published and is now visible in the learning library.",
       });
     } catch (err) {
       next(err);
@@ -125,10 +175,18 @@ export class MentorReviewController {
   /**
    * GET /api/v1/mentor/reviews/history/:contentId
    */
-  async getReviewHistory(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async getReviewHistory(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
+      if (!req.user) return next(ApiError.unauthorized());
       const { contentId } = req.params;
-      const history = await mentorReviewService.getReviewHistory(contentId);
+      const history = await mentorReviewService.getReviewHistory(
+        req.user.id,
+        contentId,
+      );
       res.status(200).json({
         success: true,
         data: { history },
@@ -138,10 +196,28 @@ export class MentorReviewController {
     }
   }
 
+  async getMentorHistory(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      if (!req.user) return next(ApiError.unauthorized());
+      const reviews = await mentorReviewService.getMentorHistory(req.user.id);
+      res.status(200).json({ success: true, data: reviews });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   /**
    * GET /api/v1/mentor/reviews/my-submissions
    */
-  async getMySubmissions(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async getMySubmissions(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
       if (!req.user) return next(ApiError.unauthorized());
       const reviews = await mentorReviewService.getTutorReviews(req.user.id);

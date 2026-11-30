@@ -26,6 +26,7 @@ class _ContentReviewScreenState extends State<ContentReviewScreen> {
     'No plagiarism or copyrighted material': false,
     'Price is reasonable': false,
   };
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -33,21 +34,35 @@ class _ContentReviewScreenState extends State<ContentReviewScreen> {
     super.dispose();
   }
 
-  void _decide(bool approve) {
-    if (!approve && _feedback.text.trim().isEmpty) {
-      showSnack(context, 'Please write feedback explaining what to change');
+  Future<void> _decide(bool approve) async {
+    if (_saving) return;
+    if (!approve && _feedback.text.trim().length < 10) {
+      showSnack(
+          context, 'Write at least 10 characters explaining what to change');
       return;
     }
     if (approve && _checks.values.any((v) => !v)) {
       showSnack(context, 'Complete the review checklist before approving');
       return;
     }
-    AppScope.read(context).reviewSubmission(
+    setState(() => _saving = true);
+    final error = await AppScope.read(context).reviewSubmission(
       widget.submission,
       approve: approve,
       feedback: _feedback.text,
     );
-    showSnack(context, approve ? 'Approved - content is now live' : 'Sent back to tutor');
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (error != null) {
+      showSnack(context, error);
+      return;
+    }
+    showSnack(
+      context,
+      approve
+          ? 'Approved. The tutor can now publish this course.'
+          : 'Feedback sent to the tutor.',
+    );
     Navigator.pop(context);
   }
 
@@ -73,12 +88,15 @@ class _ContentReviewScreenState extends State<ContentReviewScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          Text(s.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+          Text(s.title,
+              style:
+                  const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           Text('by ${s.tutorName} • ${s.subject} • ${Fmt.money(s.price)}',
               style: const TextStyle(color: AppColors.textSecondary)),
           Text('Submitted ${Fmt.dateTime(s.submittedAt)}',
-              style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+              style: const TextStyle(
+                  color: AppColors.textSecondary, fontSize: 12)),
           const SizedBox(height: 20),
           const SectionHeader(title: 'Description'),
           Text(s.description, style: const TextStyle(height: 1.5)),
@@ -87,18 +105,32 @@ class _ContentReviewScreenState extends State<ContentReviewScreen> {
           for (var i = 0; i < s.lessonTitles.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                onTap: () => showSnack(context, 'Preview "${s.lessonTitles[i]}" (demo)'),
-                child: Row(
+              child: Card(
+                elevation: 0,
+                child: ExpansionTile(
+                  leading: Text('${i + 1}.',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  title: Text(s.lessonTitles[i]),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   children: [
-                    Text('${i + 1}.', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(s.lessonTitles[i])),
-                    Icon(
-                      s.type == CourseType.video ? Icons.play_arrow : Icons.visibility,
-                      color: AppColors.primary,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        i < s.lessonDetails.length &&
+                                s.lessonDetails[i].body.trim().isNotEmpty
+                            ? s.lessonDetails[i].body
+                            : 'No lesson text was submitted.',
+                        style: const TextStyle(height: 1.5),
+                      ),
                     ),
+                    if (i < s.lessonDetails.length &&
+                        s.lessonDetails[i].videoUrl != null) ...[
+                      const SizedBox(height: 8),
+                      SelectableText(
+                        'Video URL: ${s.lessonDetails[i].videoUrl}',
+                        style: const TextStyle(color: AppColors.primary),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -142,7 +174,7 @@ class _ContentReviewScreenState extends State<ContentReviewScreen> {
                         foregroundColor: AppColors.error,
                         side: const BorderSide(color: AppColors.error),
                       ),
-                      onPressed: () => _decide(false),
+                      onPressed: _saving ? null : () => _decide(false),
                       icon: const Icon(Icons.close),
                       label: const Text('Reject'),
                     ),
@@ -150,10 +182,11 @@ class _ContentReviewScreenState extends State<ContentReviewScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
-                      onPressed: () => _decide(true),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.success),
+                      onPressed: _saving ? null : () => _decide(true),
                       icon: const Icon(Icons.check),
-                      label: const Text('Approve'),
+                      label: Text(_saving ? 'Saving...' : 'Approve'),
                     ),
                   ),
                 ],

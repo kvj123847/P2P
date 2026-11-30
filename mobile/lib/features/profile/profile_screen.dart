@@ -39,12 +39,15 @@ class ProfileScreen extends StatelessWidget {
           AppCard(
             child: Column(
               children: [
-                InitialsAvatar(name: state.name, color: AppColors.primary, radius: 42),
+                InitialsAvatar(
+                    name: state.name, color: AppColors.primary, radius: 42),
                 const SizedBox(height: 12),
                 Text(state.name,
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(
+                        fontSize: 22, fontWeight: FontWeight.w800)),
                 if (state.email.isNotEmpty)
-                  Text(state.email, style: const TextStyle(color: AppColors.textSecondary)),
+                  Text(state.email,
+                      style: const TextStyle(color: AppColors.textSecondary)),
                 if (state.institution.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(state.institution,
@@ -55,7 +58,8 @@ class ProfileScreen extends StatelessWidget {
                   spacing: 6,
                   alignment: WrapAlignment.center,
                   children: [
-                    StatusChip(label: state.role.label, color: AppColors.primary),
+                    StatusChip(
+                        label: state.role.label, color: AppColors.primary),
                     StatusChip(
                       label: state.tier.label,
                       color: state.tier == AgeTier.school
@@ -72,7 +76,8 @@ class ProfileScreen extends StatelessWidget {
                     runSpacing: 6,
                     alignment: WrapAlignment.center,
                     children: state.interests
-                        .map((s) => StatusChip(label: s, color: AppColors.textSecondary))
+                        .map((s) => StatusChip(
+                            label: s, color: AppColors.textSecondary))
                         .toList(),
                   ),
                 ],
@@ -89,17 +94,17 @@ class ProfileScreen extends StatelessWidget {
           Row(
             children: [
               _stat('${state.enrolledCourses.length}', 'Courses'),
-              const SizedBox(width: 10),
               _stat('${state.pastSessions.length}', 'Sessions'),
-              const SizedBox(width: 10),
-              _stat('₹${state.walletBalance.toStringAsFixed(0)}', 'Wallet'),
             ],
           ),
           const SizedBox(height: 20),
           _section('Learning'),
           _tile(context, Icons.auto_stories_outlined, 'My Learning',
               () => _push(context, const MyLearningScreen())),
-          _tile(context, Icons.account_balance_wallet_outlined, 'Wallet & Payments',
+          _tile(
+              context,
+              Icons.account_balance_wallet_outlined,
+              'Wallet & Payments',
               () => _push(context, const PaymentHistoryScreen())),
           if (state.role.canTeach) ...[
             const SizedBox(height: 12),
@@ -134,8 +139,12 @@ class ProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Column(
           children: [
-            Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            Text(label, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+            Text(value,
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(label,
+                style: const TextStyle(
+                    color: AppColors.textSecondary, fontSize: 12)),
           ],
         ),
       ),
@@ -152,7 +161,8 @@ class ProfileScreen extends StatelessWidget {
                 fontWeight: FontWeight.w700)),
       );
 
-  Widget _tile(BuildContext context, IconData icon, String title, VoidCallback onTap,
+  Widget _tile(
+      BuildContext context, IconData icon, String title, VoidCallback onTap,
       {Color? color}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),

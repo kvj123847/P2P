@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/cards.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../mock_data/mock_data.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../content/course_details_screen.dart';
 import '../content/my_learning_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../sessions/live_video_screen.dart';
+import '../sessions/group_session_screen.dart';
+import '../../core/utils/formatters.dart';
 import '../tutors/tutor_profile_screen.dart';
 import 'main_shell.dart';
 
@@ -17,7 +18,8 @@ class LearnerDashboard extends StatelessWidget {
   final ValueChanged<int> onTab;
   final void Function({String? subject, int tab}) onExplore;
 
-  const LearnerDashboard({super.key, required this.onTab, required this.onExplore});
+  const LearnerDashboard(
+      {super.key, required this.onTab, required this.onExplore});
 
   @override
   Widget build(BuildContext context) {
@@ -26,102 +28,140 @@ class LearnerDashboard extends StatelessWidget {
     final enrolled = state.enrolledCourses;
     final courses = state.visibleCourses;
     final tutors = state.visibleTutors;
+    final subjects = {
+      for (final t in tutors) ...t.subjects,
+      for (final c in courses)
+        if (c.subject.isNotEmpty) c.subject
+    }.toList()
+      ..sort();
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontalPadding = width >= 768 ? 32.0 : 20.0;
 
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        children: [
-          DashboardHeader(
-            greeting: 'Hi, ${state.name}',
-            subtitle: 'Your learning today',
-          ),
-          const SizedBox(height: 18),
-          const ModeToggle(),
-          if (upcoming.isNotEmpty && (enrolled.isEmpty || upcoming.first.dateTime.difference(DateTime.now()).inHours < 24)) ...[
-            const SizedBox(height: 24),
-            SectionHeader(title: 'Next Session', action: 'See all', onAction: () => onTab(2)),
-            SessionCard(
-              session: upcoming.first,
-              onJoin: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => LiveVideoScreen(session: upcoming.first)),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+                horizontalPadding, 16, horizontalPadding, 24),
+            children: [
+              DashboardHeader(
+                greeting: 'Hi, ${state.name}',
+                subtitle: 'Your learning today',
               ),
-            ),
-          ],
-          if (enrolled.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            SectionHeader(
-              title: 'Continue Learning',
-              action: 'See all',
-              onAction: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const MyLearningScreen())),
-            ),
-            SizedBox(
-              height: 268,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: enrolled.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (_, i) => CourseCard(
-                  course: enrolled[i],
-                  progress: state.progressOf(enrolled[i]),
-                  onTap: () => _openCourse(context, enrolled[i]),
+              const SizedBox(height: 16),
+              const ModeToggle(),
+              const SizedBox(height: 8),
+              _FeaturedLearningPanel(onExplore: () => onExplore()),
+              if (upcoming.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                SectionHeader(
+                    title: 'Upcoming sessions',
+                    action: 'See all',
+                    onAction: () => onTab(2)),
+                SessionCard(session: upcoming.first),
+              ],
+              const SizedBox(height: 24),
+              if (state.errorMessage != null)
+                AppCard(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(state.errorMessage!),
+                      TextButton(
+                          onPressed: state.loading ? null : state.loadHome,
+                          child: const Text('Try again')),
+                    ])),
+              if (enrolled.isEmpty && !state.loading)
+                AppCard(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text('Your courses',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 8),
+                      const Text('Courses you enroll in will appear here.'),
+                      TextButton(
+                          onPressed: () => onExplore(tab: 1),
+                          child: const Text('Browse courses')),
+                    ])),
+              if (enrolled.isNotEmpty) ...[
+                SectionHeader(
+                  title: 'Continue Learning',
+                  action: 'See all',
+                  onAction: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const MyLearningScreen())),
                 ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 12),
-          PrimaryButton(label: 'Find a tutor', icon: Icons.search, onPressed: () => onExplore(tab: 0)),
-          TextButton(onPressed: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const MyLearningScreen())), child: const Text('My learning')),
-          const SizedBox(height: 24),
-          const SectionHeader(title: 'Popular Subjects'),
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: MockData.subjects.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, i) => ActionChip(
-                label: Text(MockData.subjects[i]),
-                onPressed: () => onExplore(subject: MockData.subjects[i], tab: 1),
-              ),
-            ),
-          ),
-          if (courses.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            SectionHeader(
-                title: 'Explore courses',
-                action: 'See all',
-                onAction: () => onExplore(tab: 1)),
-            SizedBox(
-              height: 255,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: courses.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (_, i) => CourseCard(
-                  course: courses[i],
-                  onTap: () => _openCourse(context, courses[i]),
-                ),
-              ),
-            ),
-          ],
-          if (tutors.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            SectionHeader(title: 'Find a tutor', action: 'See all', onAction: () => onExplore()),
-            for (final t in tutors.take(3)) ...[
-              TutorCard(
-                tutor: t,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => TutorProfileScreen(tutor: t)),
-                ),
-              ),
-              const SizedBox(height: 10),
+                SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final course in enrolled.take(6))
+                            Padding(
+                                padding: const EdgeInsets.only(right: 12),
+                                child: CourseCard(
+                                    course: course,
+                                    progress: state.progressOf(course),
+                                    onTap: () => _openCourse(context, course))),
+                        ])),
+              ],
+              if (subjects.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                const SectionHeader(title: 'Browse subjects'),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final subject in subjects.take(8))
+                    ActionChip(
+                        label: Text(subject),
+                        onPressed: () => onExplore(
+                            subject: subject,
+                            tab: tutors.any((t) => t.subjects.contains(subject))
+                                ? 0
+                                : 1)),
+                ]),
+              ],
+              if (courses.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                SectionHeader(
+                    title: 'Explore courses',
+                    action: 'See all',
+                    onAction: () => onExplore(tab: 1)),
+                SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final course in courses.take(6))
+                            Padding(
+                                padding: const EdgeInsets.only(right: 12),
+                                child: CourseCard(
+                                    course: course,
+                                    onTap: () => _openCourse(context, course))),
+                        ])),
+              ],
+              if (tutors.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                SectionHeader(
+                    title: 'Find a tutor',
+                    action: 'See all',
+                    onAction: () => onExplore()),
+                for (final t in tutors.take(3)) ...[
+                  TutorCard(
+                    tutor: t,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => TutorProfileScreen(tutor: t)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
             ],
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -139,7 +179,8 @@ class DashboardHeader extends StatelessWidget {
   final String greeting;
   final String subtitle;
 
-  const DashboardHeader({super.key, required this.greeting, required this.subtitle});
+  const DashboardHeader(
+      {super.key, required this.greeting, required this.subtitle});
 
   @override
   Widget build(BuildContext context) {
@@ -151,15 +192,19 @@ class DashboardHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(greeting,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                  style: const TextStyle(
+                      fontSize: 24, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              Text(subtitle, style: const TextStyle(color: AppColors.textSecondary)),
+              Text(subtitle,
+                  style: const TextStyle(color: AppColors.textSecondary)),
             ],
           ),
         ),
         StatusChip(
           label: state.tier.short,
-          color: state.tier == AgeTier.school ? const Color(0xFFF97316) : AppColors.primary,
+          color: state.tier == AgeTier.school
+              ? const Color(0xFFF97316)
+              : AppColors.primary,
         ),
         const SizedBox(width: 4),
         IconButton(
@@ -215,11 +260,143 @@ class QuickAction extends StatelessWidget {
                 child: Icon(icon, color: color),
               ),
               Text(label,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 15)),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class _FeaturedLearningPanel extends StatelessWidget {
+  const _FeaturedLearningPanel({required this.onExplore});
+  final VoidCallback onExplore;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final now = DateTime.now();
+    final session = state.upcomingSessions
+        .where((s) =>
+            !now.isBefore(s.dateTime) &&
+            now.isBefore(s.dateTime.add(Duration(minutes: s.durationMinutes))))
+        .firstOrNull;
+    final course =
+        state.enrolledCourses.where((c) => state.progressOf(c) < 1).firstOrNull;
+    String title = 'What would you like to learn?';
+    String subtitle = 'Explore subjects and book time with a peer tutor.';
+    String action = 'Find a tutor';
+    VoidCallback open = onExplore;
+    if (session != null) {
+      title = session.title;
+      subtitle = '${session.tutorName} · ${Fmt.time(session.dateTime)}';
+      action = 'Join session';
+      open = () => Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => session.type == SessionType.group
+                  ? GroupSessionScreen(session: session)
+                  : LiveVideoScreen(session: session)));
+    } else if (course != null) {
+      title = course.title;
+      subtitle =
+          '${(state.progressOf(course) * 100).round()}% complete · ${course.tutorName}';
+      action = 'Continue learning';
+      open = () => Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => CourseDetailsScreen(course: course)));
+    }
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final intro =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (!wide)
+        const SizedBox(
+            width: 68, height: 44, child: CustomPaint(painter: _BookArt())),
+      const SizedBox(height: 16),
+      Text(title,
+          style: (wide
+                  ? Theme.of(context).textTheme.headlineLarge
+                  : Theme.of(context).textTheme.headlineMedium)
+              ?.copyWith(color: Colors.white)),
+      const SizedBox(height: 8),
+      Text(subtitle,
+          style: const TextStyle(color: AppColors.primaryLight, fontSize: 16)),
+      const SizedBox(height: 24),
+      FilledButton.tonalIcon(
+          onPressed: open,
+          icon: const Icon(Icons.arrow_forward),
+          label: Text(action),
+          style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryLight,
+              foregroundColor: AppColors.deepNavy)),
+    ]);
+    return Container(
+        padding:
+            EdgeInsets.all(MediaQuery.sizeOf(context).width >= 768 ? 32 : 24),
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+                colors: [AppColors.deepNavy, Color(0xff2e4085)],
+                end: Alignment.bottomRight)),
+        child: wide
+            ? Row(children: [
+                Expanded(flex: 3, child: intro),
+                const SizedBox(width: 24),
+                const Expanded(
+                    flex: 2,
+                    child: AspectRatio(
+                        aspectRatio: 1.7,
+                        child: CustomPaint(painter: _BookArt()))),
+              ])
+            : intro);
+  }
+}
+
+/// A folded, open book built from three pairs of pages.
+class _BookArt extends CustomPainter {
+  const _BookArt();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 160, size.height / 100);
+    for (final (offset, color) in [
+      (16.0, const Color(0xff667adb)),
+      (8.0, const Color(0xffa6b8ff)),
+      (0.0, const Color(0xffe8eeff))
+    ]) {
+      canvas.save();
+      canvas.translate(0, offset);
+      final page = Path()
+        ..moveTo(9, 17)
+        ..quadraticBezierTo(52, 1, 80, 28)
+        ..quadraticBezierTo(109, 1, 151, 17)
+        ..lineTo(140, 64)
+        ..quadraticBezierTo(108, 55, 80, 78)
+        ..quadraticBezierTo(54, 55, 20, 64)
+        ..close();
+      canvas.drawPath(page, Paint()..color = color);
+      canvas.restore();
+    }
+    final ink = Paint()
+      ..color = const Color(0xff758bd3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    for (final y in [27.0, 36.0, 45.0]) {
+      canvas.drawPath(
+          Path()
+            ..moveTo(28, y)
+            ..quadraticBezierTo(48, y - 6, 66, y + 5),
+          ink);
+      canvas.drawPath(
+          Path()
+            ..moveTo(94, y + 5)
+            ..quadraticBezierTo(114, y - 6, 132, y),
+          ink);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BookArt oldDelegate) => false;
 }

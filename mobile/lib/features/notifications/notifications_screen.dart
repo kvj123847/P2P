@@ -21,8 +21,11 @@ class NotificationsScreen extends StatelessWidget {
           if (state.unreadNotifications > 0)
             TextButton(
               onPressed: () async {
-                try { await state.markAllNotificationsRead(); }
-                on ApiException catch (error) { if (context.mounted) showSnack(context, error.message); }
+                try {
+                  await state.markAllNotificationsRead();
+                } on ApiException catch (error) {
+                  if (context.mounted) showSnack(context, error.message);
+                }
               },
               child: const Text('Mark all read'),
             ),
@@ -41,6 +44,14 @@ class NotificationsScreen extends StatelessWidget {
                 final n = items[i];
                 return AppCard(
                   color: n.read ? Colors.white : AppColors.primaryLight,
+                  onTap: n.read
+                      ? null
+                      : () async {
+                          final error = await state.markNotificationRead(n);
+                          if (error != null && context.mounted) {
+                            showSnack(context, error);
+                          }
+                        },
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -53,17 +64,20 @@ class NotificationsScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                            Text(n.title,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
                             const SizedBox(height: 2),
                             Text(n.body,
-                                style: const TextStyle(color: AppColors.textSecondary)),
+                                style: const TextStyle(
+                                    color: AppColors.textSecondary)),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(Fmt.ago(n.time),
-                          style:
-                              const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.textSecondary)),
                     ],
                   ),
                 );

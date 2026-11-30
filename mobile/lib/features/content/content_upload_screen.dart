@@ -18,61 +18,75 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _desc = TextEditingController();
-  final _price = TextEditingController(text: '0');
-  final _lessonCtrl = TextEditingController();
-  CourseType _type = CourseType.video;
+  final _lessonTitle = TextEditingController();
+  final _lessonContent = TextEditingController();
+  final _videoUrl = TextEditingController();
+  CourseType _type = CourseType.text;
   String _subject = MockData.subjects.first;
-  final List<String> _lessons = [];
-  final List<String> _files = [];
-  bool _thumbnail = false;
+  final List<Lesson> _lessons = [];
   bool _submitting = false;
 
   @override
   void dispose() {
-    for (final c in [_title, _desc, _price, _lessonCtrl]) {
+    for (final c in [_title, _desc, _lessonTitle, _lessonContent, _videoUrl]) {
       c.dispose();
     }
     super.dispose();
   }
 
   void _addLesson() {
-    final t = _lessonCtrl.text.trim();
-    if (t.isEmpty) return;
+    final title = _lessonTitle.text.trim();
+    final content = _lessonContent.text.trim();
+    final videoUrl = _videoUrl.text.trim();
+    if (title.isEmpty || content.isEmpty) {
+      showSnack(context, 'Add a lesson title and its content');
+      return;
+    }
+    if (_type == CourseType.video) {
+      final uri = Uri.tryParse(videoUrl);
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+        showSnack(context, 'Enter a publicly accessible HTTPS video URL');
+        return;
+      }
+    }
     setState(() {
-      _lessons.add(t);
-      _files.add(_type == CourseType.video
-          ? 'lesson_${_lessons.length}.mp4'
-          : 'chapter_${_lessons.length}.pdf');
+      _lessons.add(Lesson(
+        title: title,
+        body: content,
+        videoUrl: _type == CourseType.video ? videoUrl : null,
+        duration: '',
+      ));
     });
-    _lessonCtrl.clear();
+    _lessonTitle.clear();
+    _lessonContent.clear();
+    _videoUrl.clear();
   }
 
-  Future<void> _submit({required bool draft}) async {
+  Future<void> _submit() async {
+    if (_submitting) return;
     if (!_formKey.currentState!.validate()) return;
     if (_lessons.isEmpty) {
       showSnack(context, 'Add at least one lesson');
       return;
     }
-    if (draft) {
-      showSnack(context, 'Saved as draft');
-      Navigator.pop(context);
-      return;
-    }
     setState(() => _submitting = true);
-    await Future.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return;
-    AppScope.read(context).submitForReview(
+    final error = await AppScope.read(context).submitForReview(
       title: _title.text.trim(),
       subject: _subject,
-      type: _type,
-      price: double.tryParse(_price.text) ?? 0,
       description: _desc.text.trim(),
-      lessonTitles: List.of(_lessons),
+      lessons: List.of(_lessons),
     );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (error != null) {
+      showSnack(context, error);
+      return;
+    }
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.hourglass_top, color: AppColors.warning, size: 40),
+        icon:
+            const Icon(Icons.hourglass_top, color: AppColors.warning, size: 40),
         title: const Text('Submitted for review'),
         content: const Text(
           'A mentor will review your course for accuracy and quality. '
@@ -80,7 +94,8 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
           textAlign: TextAlign.center,
         ),
         actions: [
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
         ],
       ),
     );
@@ -131,7 +146,9 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
                     icon: Icon(Icons.article_outlined)),
               ],
               selected: {_type},
-              onSelectionChanged: (s) => setState(() => _type = s.first),
+              onSelectionChanged: _lessons.isEmpty
+                  ? (s) => setState(() => _type = s.first)
+                  : null,
             ),
             const SizedBox(height: 20),
             CustomTextField(
@@ -148,11 +165,13 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
               label: 'Description',
               hint: 'What will learners be able to do after this course?',
               maxLines: 4,
-              validator: (v) =>
-                  (v == null || v.trim().length < 20) ? 'Write at least 20 characters' : null,
+              validator: (v) => (v == null || v.trim().length < 20)
+                  ? 'Write at least 20 characters'
+                  : null,
             ),
             const SizedBox(height: 16),
-            const Text('Subject', style: TextStyle(fontWeight: FontWeight.w600)),
+            const Text('Subject',
+                style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: _subject,
@@ -162,49 +181,48 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
               onChanged: (v) => setState(() => _subject = v ?? _subject),
             ),
             const SizedBox(height: 16),
-            CustomTextField(
-              controller: _price,
-              label: 'Price (₹) - enter 0 for a free course',
-              hint: '0',
-              icon: Icons.currency_rupee,
-              keyboardType: TextInputType.number,
-              validator: (v) => double.tryParse(v ?? '') == null ? 'Enter a number' : null,
+            const AppCard(
+              child: Text(
+                  'Courses are free during the pilot. Paid publishing and media uploads are not available yet.'),
             ),
             const SizedBox(height: 20),
-            const SectionHeader(title: 'Thumbnail'),
-            AppCard(
-              color: _thumbnail ? AppColors.tutor : null,
-              onTap: () {
-                // Replace with image_picker.
-                setState(() => _thumbnail = true);
-              },
-              child: Row(
-                children: [
-                  Icon(_thumbnail ? Icons.image : Icons.add_photo_alternate_outlined,
-                      color: AppColors.primary),
-                  const SizedBox(width: 12),
-                  Text(_thumbnail ? 'thumbnail.png selected' : 'Upload a cover image'),
-                ],
+            SectionHeader(
+                title:
+                    _type == CourseType.video ? 'Video lessons' : 'Chapters'),
+            TextField(
+              controller: _lessonTitle,
+              decoration: const InputDecoration(labelText: 'Lesson title'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _lessonContent,
+              minLines: 3,
+              maxLines: 8,
+              decoration: InputDecoration(
+                labelText: _type == CourseType.video
+                    ? 'Lesson notes'
+                    : 'Lesson content',
               ),
             ),
-            const SizedBox(height: 20),
-            SectionHeader(title: _type == CourseType.video ? 'Video lessons' : 'Chapters'),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _lessonCtrl,
-                    onSubmitted: (_) => _addLesson(),
-                    decoration: InputDecoration(
-                      hintText: _type == CourseType.video
-                          ? 'Lesson title (video will be attached)'
-                          : 'Chapter title (PDF / text will be attached)',
-                    ),
-                  ),
+            if (_type == CourseType.video) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _videoUrl,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'Public video URL (HTTPS)',
+                  helperText:
+                      'Paste a video link; this app does not upload video files.',
                 ),
-                const SizedBox(width: 8),
-                IconButton.filled(onPressed: _addLesson, icon: const Icon(Icons.add)),
-              ],
+              ),
+            ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _addLesson,
+                icon: const Icon(Icons.add),
+                label: const Text('Add lesson'),
+              ),
             ),
             const SizedBox(height: 10),
             if (_lessons.isEmpty)
@@ -219,13 +237,12 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
                   setState(() {
                     if (newI > oldI) newI -= 1;
                     _lessons.insert(newI, _lessons.removeAt(oldI));
-                    _files.insert(newI, _files.removeAt(oldI));
                   });
                 },
                 children: [
                   for (var i = 0; i < _lessons.length; i++)
                     Card(
-                      key: ValueKey('${_lessons[i]}_$i'),
+                      key: ValueKey('${_lessons[i].title}_$i'),
                       elevation: 0,
                       margin: const EdgeInsets.only(bottom: 8),
                       shape: RoundedRectangleBorder(
@@ -233,15 +250,20 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
                         side: const BorderSide(color: AppColors.border),
                       ),
                       child: ListTile(
-                        leading: CircleAvatar(radius: 14, child: Text('${i + 1}')),
-                        title: Text(_lessons[i]),
-                        subtitle: Text(_files[i],
-                            style: const TextStyle(fontSize: 12)),
+                        leading:
+                            CircleAvatar(radius: 14, child: Text('${i + 1}')),
+                        title: Text(_lessons[i].title),
+                        subtitle: Text(
+                          _lessons[i].videoUrl ?? 'Text content added',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
                         trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                          icon: const Icon(Icons.delete_outline,
+                              color: AppColors.error),
                           onPressed: () => setState(() {
                             _lessons.removeAt(i);
-                            _files.removeAt(i);
                           }),
                         ),
                       ),
@@ -253,12 +275,7 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
               label: 'SUBMIT FOR REVIEW',
               icon: Icons.send_rounded,
               loading: _submitting,
-              onPressed: () => _submit(draft: false),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: () => _submit(draft: true),
-              child: const Text('Save as draft'),
+              onPressed: _submitting ? null : _submit,
             ),
           ],
         ),

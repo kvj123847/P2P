@@ -36,8 +36,8 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final showTutorHome =
-        state.role == UserRole.tutor || (state.role == UserRole.both && state.teachingMode);
+    final showTutorHome = state.role == UserRole.tutor ||
+        (state.role == UserRole.both && state.teachingMode);
 
     final pages = <Widget>[
       showTutorHome
@@ -55,24 +55,44 @@ class _MainShellState extends State<MainShell> {
 
     final unread = state.unreadChats;
 
-    if (MediaQuery.sizeOf(context).width >= 840) {
-      return Scaffold(body: Row(children: [
-        NavigationRail(labelType: NavigationRailLabelType.all,
-          selectedIndex: _index, onDestinationSelected: _goTo, destinations: const [
-            NavigationRailDestination(icon: Icon(Icons.home_outlined), label: Text('Home')),
-            NavigationRailDestination(icon: Icon(Icons.explore_outlined), label: Text('Explore')),
-            NavigationRailDestination(icon: Icon(Icons.videocam_outlined), label: Text('Sessions')),
-            NavigationRailDestination(icon: Icon(Icons.chat_bubble_outline), label: Text('Chat')),
-            NavigationRailDestination(icon: Icon(Icons.person_outline), label: Text('Profile')),
-          ]),
+    if (MediaQuery.sizeOf(context).width >= 720) {
+      return Scaffold(
+          body: Row(children: [
+        NavigationRail(
+            extended: MediaQuery.sizeOf(context).width >= 1100,
+            labelType: MediaQuery.sizeOf(context).width >= 1100
+                ? NavigationRailLabelType.none
+                : NavigationRailLabelType.all,
+            backgroundColor: AppColors.surface,
+            indicatorColor: AppColors.primaryLight,
+            selectedIndex: _index,
+            onDestinationSelected: _goTo,
+            destinations: const [
+              NavigationRailDestination(
+                  icon: Icon(Icons.home_outlined), label: Text('Home')),
+              NavigationRailDestination(
+                  icon: Icon(Icons.explore_outlined), label: Text('Explore')),
+              NavigationRailDestination(
+                  icon: Icon(Icons.videocam_outlined), label: Text('Sessions')),
+              NavigationRailDestination(
+                  icon: Icon(Icons.chat_bubble_outline), label: Text('Chat')),
+              NavigationRailDestination(
+                  icon: Icon(Icons.person_outline), label: Text('Profile')),
+            ]),
         const VerticalDivider(width: 1),
-        Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120),
-          child: IndexedStack(index: _index, children: pages)))),
+        Expanded(
+            child: Center(
+                child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1120),
+                    child: IndexedStack(index: _index, children: pages)))),
       ]));
     }
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: NavigationBar(
+        animationDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
         selectedIndex: _index,
         onDestinationSelected: _goTo,
         destinations: [
@@ -97,7 +117,8 @@ class _MainShellState extends State<MainShell> {
               label: Text('$unread'),
               child: const Icon(Icons.chat_bubble_outline),
             ),
-            selectedIcon: const Icon(Icons.chat_bubble, color: AppColors.primary),
+            selectedIcon:
+                const Icon(Icons.chat_bubble, color: AppColors.primary),
             label: 'Chat',
           ),
           const NavigationDestination(
@@ -125,11 +146,15 @@ class ModeToggle extends StatelessWidget {
         showSelectedIcon: false,
         segments: const [
           ButtonSegment(
-              value: false, label: Text('Learning'), icon: Icon(Icons.menu_book)),
-          ButtonSegment(value: true, label: Text('Teaching'), icon: Icon(Icons.school)),
+              value: false,
+              label: Text('Learning'),
+              icon: Icon(Icons.menu_book)),
+          ButtonSegment(
+              value: true, label: Text('Teaching'), icon: Icon(Icons.school)),
         ],
         selected: {state.teachingMode},
-        onSelectionChanged: (s) => AppScope.read(context).toggleTeachingMode(s.first),
+        onSelectionChanged: (s) =>
+            AppScope.read(context).toggleTeachingMode(s.first),
       ),
     );
   }

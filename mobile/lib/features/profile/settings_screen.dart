@@ -13,10 +13,16 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _sessionReminders = true;
-  bool _chatAlerts = true;
-  bool _courseUpdates = false;
-  bool _profileVisible = true;
+  bool _updatingRole = false;
+
+  Future<void> _changeRole(UserRole? role) async {
+    if (role == null || _updatingRole) return;
+    setState(() => _updatingRole = true);
+    final error = await AppScope.read(context).setRole(role);
+    if (!mounted) return;
+    setState(() => _updatingRole = false);
+    showSnack(context, error ?? 'Role updated to ${role.label}');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,31 +37,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(
               children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.badge_outlined),
-                  title: const Text('Role'),
-                  trailing: DropdownButton<UserRole>(
-                    value: state.role == UserRole.mentor ? UserRole.learner : state.role,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: UserRole.learner, child: Text('Learner')),
-                      DropdownMenuItem(value: UserRole.tutor, child: Text('Tutor')),
-                      DropdownMenuItem(value: UserRole.both, child: Text('Both')),
-                    ],
-                    onChanged: (r) {
-                      if (r == null) return;
-                      AppScope.read(context).setRole(r);
-                      showSnack(context, 'Role changed to ${r.label}');
-                    },
+                if (state.role != UserRole.mentor)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.badge_outlined),
+                    title: const Text('Role'),
+                    trailing: DropdownButton<UserRole>(
+                      value: state.role,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(
+                            value: UserRole.learner, child: Text('Learner')),
+                        DropdownMenuItem(
+                            value: UserRole.tutor, child: Text('Tutor')),
+                        DropdownMenuItem(
+                            value: UserRole.both, child: Text('Both')),
+                      ],
+                      onChanged: _updatingRole ? null : _changeRole,
+                    ),
                   ),
-                ),
                 const Divider(height: 1),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.verified_user_outlined),
                   title: const Text('Age tier'),
-                  subtitle: const Text('Changing tier requires re-verification'),
+                  subtitle:
+                      const Text('Changing tier requires re-verification'),
                   trailing: Text(state.tier.short,
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
@@ -65,23 +72,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 20),
           _header('Notifications'),
           AppCard(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(
               children: [
-                SwitchListTile(
-                  title: const Text('Session reminders'),
-                  value: _sessionReminders,
-                  onChanged: (v) => setState(() => _sessionReminders = v),
-                ),
-                SwitchListTile(
-                  title: const Text('Chat messages'),
-                  value: _chatAlerts,
-                  onChanged: (v) => setState(() => _chatAlerts = v),
-                ),
-                SwitchListTile(
-                  title: const Text('Course updates'),
-                  value: _courseUpdates,
-                  onChanged: (v) => setState(() => _courseUpdates = v),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.notifications_outlined),
+                  title: Text('Notification preferences'),
+                  subtitle: Text(
+                      'Not available in this build. No preferences are saved.'),
                 ),
               ],
             ),
@@ -89,25 +88,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 20),
           _header('Privacy & Safety'),
           AppCard(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(
               children: [
-                SwitchListTile(
-                  title: const Text('Show my profile in search'),
-                  value: _profileVisible,
-                  onChanged: (v) => setState(() => _profileVisible = v),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.visibility_outlined),
+                  title: Text('Profile visibility'),
+                  subtitle: Text(
+                      'Visibility controls are not available in this build.'),
                 ),
                 ListTile(
+                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.block),
                   title: const Text('Blocked users'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => showSnack(context, 'No blocked users'),
+                  subtitle:
+                      const Text('Blocking is not available in this build.'),
                 ),
                 ListTile(
+                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.policy_outlined),
                   title: const Text('Community guidelines'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => showSnack(context, 'Opens guidelines page'),
+                  onTap: _showGuidelines,
                 ),
               ],
             ),
@@ -118,12 +121,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Learn Share Grow', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text('Learn Share Grow',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
                 SizedBox(height: 4),
                 Text('Version 1.0.0 (frontend prototype)',
                     style: TextStyle(color: AppColors.textSecondary)),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showGuidelines() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Community guidelines'),
+        content: const SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Keep conversations respectful and focused on learning.'),
+              SizedBox(height: 12),
+              Text(
+                  'Do not share passwords, payment details, or private documents.'),
+              SizedBox(height: 12),
+              Text(
+                  "Meet and communicate only through the app's learning features."),
+              SizedBox(height: 12),
+              Text(
+                  'Blocking and reporting tools are not available in this build.'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
           ),
         ],
       ),
