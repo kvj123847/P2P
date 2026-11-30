@@ -84,6 +84,15 @@ class ApiClient {
 
   Future<bool> hasAccessToken() async => (await _storage.read(key: _accessTokenKey))?.isNotEmpty == true;
 
+  Future<bool> hasPendingTour(String id) =>
+      _storage.containsKey(key: 'pending_welcome_tour_$id');
+
+  Future<void> startTour(String id) =>
+      _storage.write(key: 'pending_welcome_tour_$id', value: '1');
+
+  Future<void> finishTour(String id) =>
+      _storage.delete(key: 'pending_welcome_tour_$id');
+
   Future<void> saveAccessToken(String token) =>
       _storage.write(key: _accessTokenKey, value: token);
 

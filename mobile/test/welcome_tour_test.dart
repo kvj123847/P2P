@@ -1,4 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:peer_learning_mobile/features/authentication/splash_screen.dart';
+import 'package:peer_learning_mobile/services/api_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peer_learning_mobile/features/authentication/login_screen.dart';
 import 'package:peer_learning_mobile/features/authentication/signup_screen.dart';
@@ -24,6 +30,42 @@ class _AuthFixture extends AppState {
 void main() {
   Widget app(Widget screen) =>
       AppScope(notifier: _AuthFixture(), child: MaterialApp(home: screen));
+
+  testWidgets('reload resumes a new account tour until the user dismisses it',
+      (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final user = {
+      'id': 'new-user',
+      'roles': ['LEARNER']
+    };
+    final transport = MockClient((request) async {
+      final data = request.url.path.endsWith('/auth/signup')
+          ? {'user': user, 'accessToken': 'access', 'refreshToken': 'refresh'}
+          : request.url.path.endsWith('/users/me/profile')
+              ? user
+              : [];
+      return http.Response(jsonEncode({'data': data}), 200);
+    });
+    AppState session() => AppState(api: ApiClient(client: transport));
+    final signup = session();
+    expect(
+        await signup.signUp(
+            fullName: 'Tour Learner',
+            emailAddress: 'tour@example.com',
+            ageTier: AgeTier.college,
+            selectedRole: UserRole.learner,
+            password: 'Example123!'),
+        isNull);
+    await tester.pumpWidget(AppScope(
+        notifier: session(), child: const MaterialApp(home: SplashScreen())));
+    await tester.pumpAndSettle();
+    expect(find.byType(WelcomeTour), findsOneWidget);
+    await tester.tap(find.text('Skip tour'));
+    await tester.pumpAndSettle();
+    final after = session();
+    expect(await after.restoreSession(), isTrue);
+    expect(after.welcomeTourPending, isFalse);
+  });
 
   testWidgets('new account can scroll through the tour and finish at Home',
       (tester) async {

@@ -5,6 +5,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../authentication/login_screen.dart';
+import '../onboarding/welcome_tour.dart';
 import '../content/my_content_screen.dart';
 import '../content/my_learning_screen.dart';
 import '../notifications/notifications_screen.dart';
@@ -116,6 +117,8 @@ class ProfileScreen extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           _section('More'),
+          _tile(context, Icons.play_circle_outline, 'Welcome tour', () =>
+              _push(context, WelcomeTour(role: state.role, replay: true))),
           _tile(context, Icons.notifications_none, 'Notifications',
               () => _push(context, const NotificationsScreen())),
           _tile(context, Icons.help_outline, 'Help & Support',

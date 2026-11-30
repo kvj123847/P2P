@@ -20,6 +20,13 @@ class AppState extends ChangeNotifier {
   String? errorMessage;
   // ---------- User ----------
   bool isLoggedIn = false;
+  bool welcomeTourPending = false;
+
+  Future<void> finishWelcomeTour() async {
+    if (!welcomeTourPending) return;
+    await _api.finishTour(accountId);
+    welcomeTourPending = false;
+  }
   String accountId = '';
   String name = '';
   String email = '';
@@ -62,6 +69,7 @@ class AppState extends ChangeNotifier {
     try {
       final data = await _api.getCore(Endpoints.profile);
       _applyUser(data['data'] as Map<String, dynamic>);
+      welcomeTourPending = await _api.hasPendingTour(accountId);
       isLoggedIn = true;
       await loadHome();
       return true;
@@ -104,14 +112,14 @@ class AppState extends ChangeNotifier {
         'ageTier': ageTier.name.toUpperCase(),
         'role': selectedRole.name.toUpperCase(),
       });
-      await _applyAuthResponse(response);
+      await _applyAuthResponse(response, newAccount: true);
       return null;
     } on ApiException catch (error) {
       return error.message;
     }
   }
 
-  Future<void> _applyAuthResponse(Map<String, dynamic> response) async {
+  Future<void> _applyAuthResponse(Map<String, dynamic> response, {bool newAccount = false}) async {
     final data = (response['data'] as Map<String, dynamic>?) ?? response;
     final user = (data['user'] as Map<String, dynamic>?) ?? const {};
     final access = data['accessToken']?.toString();
@@ -119,6 +127,9 @@ class AppState extends ChangeNotifier {
     if (access == null || refresh == null) {
       throw const ApiException(500, 'Authentication response was incomplete');
     }
+    final id = user['id'] as String;
+    if (newAccount) await _api.startTour(id);
+    welcomeTourPending = newAccount || await _api.hasPendingTour(id);
     await _api.saveAccessToken(access);
     await _api.saveRefreshToken(refresh);
     _applyUser(user);
@@ -310,6 +321,7 @@ class AppState extends ChangeNotifier {
     submissions.clear();
     notifications.clear();
     walletBalance = tutorBalance = 0;
+    welcomeTourPending = false;
     isLoggedIn = false;
     role = UserRole.learner;
     teachingMode = false;

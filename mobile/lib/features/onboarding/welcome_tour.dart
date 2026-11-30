@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../models/models.dart';
+import '../../state/app_state.dart';
 import '../dashboard/main_shell.dart';
 
 typedef _Chapter = ({
@@ -62,7 +63,8 @@ const _both = (
 );
 
 class WelcomeTour extends StatefulWidget {
-  const WelcomeTour({super.key, required this.role});
+  const WelcomeTour({super.key, required this.role, this.replay = false});
+  final bool replay;
   final UserRole role;
 
   @override
@@ -80,9 +82,25 @@ class _WelcomeTourState extends State<WelcomeTour> {
     super.dispose();
   }
 
-  void finish() {
+  Future<void> finish() async {
     if (leaving) return;
     leaving = true;
+    if (widget.replay) {
+      Navigator.pop(context);
+      return;
+    }
+    try {
+      await AppScope.read(context).finishWelcomeTour();
+    } catch (_) {
+      leaving = false;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content:
+                Text('Could not save tour completion. Please try again.')));
+      }
+      return;
+    }
+    if (!mounted) return;
     Navigator.of(context)
         .pushReplacement(MaterialPageRoute(builder: (_) => const MainShell()));
   }
@@ -216,8 +234,9 @@ class _WelcomeTourState extends State<WelcomeTour> {
                     icon: Icon(current == chapters.length - 1
                         ? Icons.arrow_forward
                         : Icons.arrow_downward),
-                    label: Text(
-                        current == chapters.length - 1 ? 'Open Home' : 'Next')),
+                    label: Text(current == chapters.length - 1
+                        ? (widget.replay ? 'Done' : 'Open Home')
+                        : 'Next')),
               ])),
         ]),
       ))),

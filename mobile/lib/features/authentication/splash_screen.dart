@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
 import '../../models/models.dart';
 import '../dashboard/main_shell.dart';
+import '../onboarding/welcome_tour.dart';
 import '../mentor/mentor_dashboard.dart';
 import 'login_screen.dart';
 
@@ -25,7 +26,7 @@ class _SplashState extends State<SplashScreen> {
       final signedIn = await state.restoreSession();
       if (!mounted) return;
       final page = !signedIn ? const LoginScreen() :
-        state.role == UserRole.mentor ? const MentorDashboard() : const MainShell();
+        state.welcomeTourPending ? WelcomeTour(role: state.role) : state.role == UserRole.mentor ? const MentorDashboard() : const MainShell();
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => page));
     } catch (_) {
       if (mounted) setState(() => failed = true);
