@@ -10,7 +10,7 @@ class PeerTeachingApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Learn Share Grow',
+      title: 'Buddy Mentor',
       theme: AppTheme.lightTheme,
       home: const SplashScreen(),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../workspace/workspace_screen.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/formatters.dart';
@@ -34,6 +35,7 @@ class TutorDashboard extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           const ModeToggle(),
+              const WorkspaceLinks(),
           SectionHeader(
               title: 'Upcoming Sessions',
               action: 'See all',

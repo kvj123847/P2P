@@ -1,4 +1,17 @@
-# Peer Learning Platform
+# Buddy Mentor
+
+## Account access
+
+| Login | Features |
+| --- | --- |
+| Admin | Add, edit and remove mentors, manage student access, schedule, edit, approve and cancel classes, moderate notes and review submitted content. |
+| Mentor | Schedule and reschedule their own classes, cancel them, share and download study notes, create courses, submit lessons for review and track teaching activity. |
+| Student | Find and book approved classes in their age group, view bookings, join eligible sessions, browse courses, track lessons, chat and share notes. |
+
+Students register publicly. Admins issue mentor accounts. All roles use the same sign-in form, and the server determines access. Study notes accept PDF, text and Markdown files up to 2 MB. A mentor’s new class appears to students after admin approval. Classes created in the class manager are free group classes.
+
+On the authorized Windows machine, run `backend/core-api/scripts/activate-admin.ps1` to privately activate the reserved administrator. The script accepts a masked password and requires the configured database connection. It only activates a blocked, passwordless account already granted the ADMIN role.
+
 
 Integrated repository for the peer-to-peer student learning platform.
 

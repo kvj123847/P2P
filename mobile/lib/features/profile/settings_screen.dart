@@ -121,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Learn Share Grow',
+                Text('Buddy Mentor',
                     style: TextStyle(fontWeight: FontWeight.w700)),
                 SizedBox(height: 4),
                 Text('Version 1.0.0 (frontend prototype)',

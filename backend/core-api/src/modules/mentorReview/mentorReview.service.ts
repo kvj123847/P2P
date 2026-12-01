@@ -49,6 +49,10 @@ export interface PaginatedResult<T> {
 }
 
 export class MentorReviewService {
+  private async isAdmin(userId: string) {
+    return (await prisma.userRole.count({ where: { userId, role: 'ADMIN', isActive: true } })) > 0;
+  }
+
   async createAndSubmitCourse(
     userId: string,
     input: Record<string, unknown>,
@@ -400,7 +404,7 @@ export class MentorReviewService {
       where: { userId: mentorUserId },
     });
 
-    if (!mentor || !mentor.isVerified) {
+    if (!mentor?.isVerified && !(await this.isAdmin(mentorUserId))) {
       throw ApiError.forbidden("Only verified mentors can approve submissions");
     }
 
@@ -424,7 +428,7 @@ export class MentorReviewService {
       const updated = await tx.contentReview.update({
         where: { id: reviewId },
         data: {
-          mentorId: mentor.id,
+          mentorId: mentor?.id ?? null,
           status: ReviewStatus.APPROVED,
           feedback: feedback ?? "Content approved by mentor.",
           reviewedAt: new Date(),
@@ -488,7 +492,7 @@ export class MentorReviewService {
       where: { userId: mentorUserId },
     });
 
-    if (!mentor || !mentor.isVerified) {
+    if (!mentor?.isVerified && !(await this.isAdmin(mentorUserId))) {
       throw ApiError.forbidden("Only verified mentors can review submissions");
     }
 
@@ -512,7 +516,7 @@ export class MentorReviewService {
       const updated = await tx.contentReview.update({
         where: { id: reviewId },
         data: {
-          mentorId: mentor.id,
+          mentorId: mentor?.id ?? null,
           status: ReviewStatus.REJECTED,
           feedback,
           reviewedAt: new Date(),
@@ -616,13 +620,13 @@ export class MentorReviewService {
     const mentor = await prisma.mentorProfile.findUnique({
       where: { userId },
     });
-    if (!mentor || !mentor.isVerified) {
+    if (!mentor?.isVerified && !(await this.isAdmin(userId))) {
       throw ApiError.forbidden("Only verified mentors can view review history");
     }
 
     const reviews = await prisma.contentReview.findMany({
       where: {
-        mentorId: mentor.id,
+        ...(mentor ? {mentorId: mentor.id} : {}),
         status: { in: [ReviewStatus.APPROVED, ReviewStatus.REJECTED] },
       },
       orderBy: { reviewedAt: "desc" },
@@ -699,7 +703,7 @@ export class MentorReviewService {
     ]);
     const isOwner =
       course?.tutor.userId === userId || liveSession?.tutor.userId === userId;
-    if (!isOwner && !mentor?.isVerified)
+    if (!isOwner && !mentor?.isVerified && !(await this.isAdmin(userId)))
       throw ApiError.notFound("Review history not found");
 
     const reviews = await prisma.contentReview.findMany({

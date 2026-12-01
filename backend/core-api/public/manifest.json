@@ -1,11 +1,11 @@
 {
-    "name": "Learn Share Grow",
-    "short_name": "Learn Share Grow",
+    "name": "Buddy Mentor",
+    "short_name": "Buddy Mentor",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Book peer classes and share study notes with Buddy Mentor.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

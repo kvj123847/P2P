@@ -1,5 +1,5 @@
 name: peer_learning_mobile
-description: "Learn Share Grow - Peer-to-Peer Student Learning App (frontend prototype)."
+description: "Buddy Mentor - Peer-to-Peer Student Learning App (frontend prototype)."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -15,6 +15,7 @@ dependencies:
   agora_rtc_engine: ^6.3.2
   permission_handler: ^11.3.1
   video_player: ^2.10.1
+  file_picker: 8.3.7
 
 dev_dependencies:
   flutter_test:

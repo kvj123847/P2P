@@ -81,7 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   color: Colors.white)),
                           const SizedBox(width: 12),
                           const Flexible(
-                              child: Text('Learn Share Grow',
+                              child: Text('Buddy Mentor',
                                   style: TextStyle(
                                       fontSize: 20,
                                       fontWeight: FontWeight.w700))),
@@ -99,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'Sign in to continue learning',
+                            'Sign in to your student, mentor or admin account',
                             style: TextStyle(
                                 color: AppColors.textSecondary, fontSize: 15),
                           ),
@@ -159,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Text("New to Learn Share Grow?"),
+                            const Text("New to Buddy Mentor?"),
                             TextButton(
                               onPressed: () => Navigator.push(
                                 context,

@@ -514,7 +514,7 @@ class MockData {
         read: true,
       ),
       AppNotification(
-        title: 'Welcome to Learn Share Grow!',
+        title: 'Welcome to Buddy Mentor!',
         body: 'Complete your profile to get better tutor recommendations.',
         icon: Icons.celebration_outlined,
         time: now.subtract(const Duration(days: 2)),

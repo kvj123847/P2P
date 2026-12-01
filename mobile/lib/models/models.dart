@@ -2,19 +2,21 @@ import 'package:flutter/material.dart';
 
 /// ---------- Enums ----------
 
-enum UserRole { learner, tutor, both, mentor }
+enum UserRole { learner, tutor, both, mentor, admin }
 
 extension UserRoleX on UserRole {
   String get label {
     switch (this) {
       case UserRole.learner:
-        return 'Learner';
+        return 'Student';
       case UserRole.tutor:
-        return 'Tutor';
-      case UserRole.both:
-        return 'Learner & Tutor';
-      case UserRole.mentor:
         return 'Mentor';
+      case UserRole.both:
+        return 'Student & Mentor';
+      case UserRole.mentor:
+        return 'Content reviewer';
+      case UserRole.admin:
+        return 'Admin';
     }
   }
 

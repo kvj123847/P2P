@@ -39,6 +39,7 @@ enum OAuthProvider {
 
 /// Role a user can hold within the platform.
 enum UserRoleType {
+  ADMIN
   LEARNER
   TUTOR
   MENTOR
@@ -213,6 +214,7 @@ model User {
   deletedAt DateTime?
 
   // ── Relations ──
+  studyNotes        StudyNote[]
   refreshTokens     RefreshToken[]
   roles             UserRole[]
   tutorProfile      TutorProfile?
@@ -746,4 +748,17 @@ model AuditLog {
   @@index([action])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+model StudyNote {
+  id String @id @default(uuid())
+  authorId String
+  ageTier AgeTier
+  title String
+  filename String
+  contents Bytes
+  createdAt DateTime @default(now())
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  @@index([ageTier, createdAt])
+  @@map("study_notes")
 }

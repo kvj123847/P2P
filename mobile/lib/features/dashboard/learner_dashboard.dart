@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../workspace/workspace_screen.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/cards.dart';
@@ -55,6 +56,7 @@ class LearnerDashboard extends StatelessWidget {
               const ModeToggle(),
               const SizedBox(height: 8),
               _FeaturedLearningPanel(onExplore: () => onExplore()),
+              const WorkspaceLinks(),
               if (upcoming.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 SectionHeader(

@@ -25,7 +25,7 @@ class MentorDashboard extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: canGoBack,
-          title: const Text('Mentor Panel'),
+          title: const Text('Content review'),
           actions: [
             if (!canGoBack)
               IconButton(

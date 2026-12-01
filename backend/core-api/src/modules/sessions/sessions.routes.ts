@@ -74,6 +74,7 @@ router.get('/', controller.listSessions.bind(controller));
 // Learner books a session (ageTierCheck verifies matching tier)
 router.post(
   '/:sessionId/book',
+  requireRole(UserRoleType.LEARNER),
   ageTierCheck('session', 'sessionId'),
   controller.bookSession.bind(controller),
 );

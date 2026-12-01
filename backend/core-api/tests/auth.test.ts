@@ -47,14 +47,14 @@ describe('Auth & Session Management', () => {
       expect(res.body.success).toBe(false);
     });
 
-    it('should register a new college tutor successfully', async () => {
+    it('should register a new college student successfully', async () => {
       const res = await request(app)
         .post('/api/v1/auth/signup')
         .send({
           email: testEmail,
           password: testPassword,
           ageTier: 'COLLEGE',
-          role: 'TUTOR',
+          role: 'LEARNER',
           firstName: 'John',
           lastName: 'Doe',
         });
@@ -63,7 +63,7 @@ describe('Auth & Session Management', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data.user.email).toBe(testEmail.toLowerCase());
       expect(res.body.data.user.ageTier).toBe(AgeTier.COLLEGE);
-      expect(res.body.data.user.roles).toContain('TUTOR');
+      expect(res.body.data.user.roles).toContain('LEARNER');
       expect(res.body.data.accessToken).toBeDefined();
       expect(res.body.data.refreshToken).toBeDefined();
 

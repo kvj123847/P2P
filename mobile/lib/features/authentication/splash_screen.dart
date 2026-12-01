@@ -56,7 +56,7 @@ class _SplashState extends State<SplashScreen> {
   Widget build(BuildContext context) => Scaffold(
           body: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('Learn Share Grow',
+        Text('Buddy Mentor',
             style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 16),
         if (failed) ...[

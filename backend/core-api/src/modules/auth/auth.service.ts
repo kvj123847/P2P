@@ -76,6 +76,8 @@ export class AuthService {
         data: {
           email: data.email,
           passwordHash: hashedPassword,
+          firstName: data.firstName,
+          lastName: data.lastName,
           ageTier: data.ageTier as AgeTier,
           accountStatus: AccountStatus.ACTIVE, // active for MVP/onboarding, verification email sent asynchronously
           emailVerified: false,

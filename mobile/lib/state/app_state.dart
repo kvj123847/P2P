@@ -153,7 +153,7 @@ class AppState extends ChangeNotifier {
     final roles = (user['roles'] as List<dynamic>?) ?? const [];
     final roleNames =
         roles.map((item) => item is Map ? item['role'] : item).toSet();
-    role = roleNames.contains('MENTOR')
+    role = roleNames.contains('ADMIN') ? UserRole.admin : roleNames.contains('MENTOR')
         ? UserRole.mentor
         : roleNames.contains('TUTOR') && roleNames.contains('LEARNER')
             ? UserRole.both
@@ -167,7 +167,7 @@ class AppState extends ChangeNotifier {
     loading = true;
     errorMessage = null;
     notifyListeners();
-    if (role == UserRole.mentor) submissions.clear();
+    if (role == UserRole.mentor || role == UserRole.admin) submissions.clear();
     Future<void> load(
         String path, void Function(Map<String, dynamic>) apply) async {
       try {
@@ -199,7 +199,7 @@ class AppState extends ChangeNotifier {
       load('/sessions/mine', (data) => sessions = _mapSessions(data)),
       load(Endpoints.chats, _applyInbox),
       load(Endpoints.notifications, _mapNotifications),
-      if (role == UserRole.mentor) ...[
+      if (role == UserRole.mentor || role == UserRole.admin) ...[
         load('/mentor/queue', (data) {
           submissions.addAll(_mapSubmissions(data));
         }),

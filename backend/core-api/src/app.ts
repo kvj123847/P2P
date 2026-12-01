@@ -20,6 +20,7 @@ import { generalLimiter } from '@/middleware/rateLimiter';
 // Routers
 import authRoutes from '@/modules/auth/auth.routes';
 import usersRoutes from '@/modules/users/users.routes';
+import workspaceRoutes from '@/modules/workspace/routes';
 import rolesRoutes from '@/modules/roles/roles.routes';
 import tutorsRoutes from '@/modules/tutors/tutors.routes';
 import mentorRoutes from '@/modules/mentorReview/mentorReview.routes';
@@ -185,6 +186,7 @@ const apiPrefix = `/api/${env.API_VERSION}`;
 
 app.use(`${apiPrefix}/auth`, authRoutes);
 app.use(`${apiPrefix}/users`, usersRoutes);
+app.use(`${apiPrefix}/workspace`, workspaceRoutes);
 app.use(`${apiPrefix}/roles`, rolesRoutes);
 app.use(`${apiPrefix}/tutors`, tutorsRoutes);
 app.use(`${apiPrefix}/mentor`, mentorRoutes);

@@ -8,6 +8,7 @@ import '../profile/profile_screen.dart';
 import '../sessions/sessions_screen.dart';
 import '../tutors/explore_screen.dart';
 import 'learner_dashboard.dart';
+import '../workspace/workspace_screen.dart';
 import 'tutor_dashboard.dart';
 
 /// Bottom-navigation container: Home | Explore | Sessions | Chat | Profile.
@@ -36,6 +37,7 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    if (state.role == UserRole.admin) return const WorkspaceScreen();
     final showTutorHome = state.role == UserRole.tutor ||
         (state.role == UserRole.both && state.teachingMode);
 

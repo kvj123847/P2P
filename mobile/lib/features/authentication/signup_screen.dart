@@ -17,7 +17,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
-  UserRole _role = UserRole.learner;
+  static const _role = UserRole.learner;
   AgeTier? _tier;
   final _password = TextEditingController();
   final _confirm = TextEditingController();
@@ -39,7 +39,7 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
     setState(() => _loading = true);
-    final selectedRole = _role;
+    const selectedRole = _role;
     final error = await AppScope.read(context).signUp(
       fullName: _name.text,
       emailAddress: _email.text.trim(),
@@ -72,10 +72,10 @@ class _SignupScreenState extends State<SignupScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Create Account',
+                const Text('Create student account',
                     style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
-                const Text('Join a community of students who learn and teach.',
+                const Text('Find classes and share study notes with your peers.',
                     style: TextStyle(color: AppColors.textSecondary, fontSize: 15)),
                 const SizedBox(height: 28),
                 CustomTextField(
@@ -104,14 +104,6 @@ class _SignupScreenState extends State<SignupScreen> {
                     DropdownMenuItem(value: AgeTier.college, child: Text('18 or older')),
                   ], onChanged: (v) => setState(() => _tier = v),
                   validator: (v) => v == null ? 'Choose your age group' : null),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<UserRole>(value: _role,
-                  decoration: const InputDecoration(labelText: 'I want to'),
-                  items: const [
-                    DropdownMenuItem(value: UserRole.learner, child: Text('Learn')),
-                    DropdownMenuItem(value: UserRole.tutor, child: Text('Teach')),
-                    DropdownMenuItem(value: UserRole.both, child: Text('Learn and teach')),
-                  ], onChanged: (v) => setState(() => _role = v ?? _role)),
                 const SizedBox(height: 14),
                 CustomTextField(
                   controller: _password,

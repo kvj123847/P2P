@@ -26,7 +26,7 @@ if (env.EMAIL_ENABLED && env.SENDGRID_API_KEY) {
 // ---------------------------------------------------------------------------
 
 const FROM_ADDRESS = env.SENDGRID_FROM_EMAIL ?? 'no-reply@p2plearn.app';
-const APP_NAME = 'P2P Learning';
+const APP_NAME = 'Buddy Mentor';
 const PRIMARY_COLOR = '#4F46E5'; // Indigo-600
 const BASE_URL = env.CLIENT_URL ?? 'https://app.p2plearn.app';
 

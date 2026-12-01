@@ -17,7 +17,7 @@ void main() {
       AppScope(notifier: AppState(), child: const PeerTeachingApp()),
     );
 
-    expect(find.text('Learn Share Grow'), findsOneWidget);
+    expect(find.text('Buddy Mentor'), findsOneWidget);
 
     // Let the splash timer finish and the fade transition complete.
     await tester.pump(const Duration(seconds: 3));

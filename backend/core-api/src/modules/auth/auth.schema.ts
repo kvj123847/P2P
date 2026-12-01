@@ -19,8 +19,8 @@ export const signupSchema = z.object({
     ageTier: z.enum(['SCHOOL', 'COLLEGE'], {
       errorMap: () => ({ message: 'ageTier must be either SCHOOL or COLLEGE' }),
     }),
-    role: z.enum(['LEARNER', 'TUTOR', 'BOTH'], {
-      errorMap: () => ({ message: 'role must be LEARNER, TUTOR, or BOTH' }),
+    role: z.enum(['LEARNER'], {
+      errorMap: () => ({ message: 'Public registration is for students' }),
     }),
     firstName: z.string().min(1, 'First name is required').max(50),
     lastName: z.string().min(1, 'Last name is required').max(50),
@@ -56,7 +56,7 @@ export const googleOAuthSchema = z.object({
   body: z.object({
     idToken: z.string().min(1, 'Google ID token is required'),
     ageTier: z.enum(['SCHOOL', 'COLLEGE']),
-    role: z.enum(['LEARNER', 'TUTOR', 'BOTH']).default('LEARNER'),
+    role: z.enum(['LEARNER']).default('LEARNER'),
   }),
 });
 
@@ -65,7 +65,7 @@ export const appleOAuthSchema = z.object({
     identityToken: z.string().min(1, 'Apple identity token is required'),
     authorizationCode: z.string().optional(),
     ageTier: z.enum(['SCHOOL', 'COLLEGE']),
-    role: z.enum(['LEARNER', 'TUTOR', 'BOTH']).default('LEARNER'),
+    role: z.enum(['LEARNER']).default('LEARNER'),
     firstName: z.string().optional(),
     lastName: z.string().optional(),
   }),

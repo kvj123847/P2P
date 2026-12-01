@@ -88,20 +88,20 @@ router.post(
 // Mentor actions (MENTOR role required)
 router.get(
   "/queue",
-  requireRole(UserRoleType.MENTOR),
+  requireRole(UserRoleType.MENTOR, UserRoleType.ADMIN),
   controller.getReviewQueue.bind(controller),
 );
 
 router.patch(
   "/:reviewId/approve",
-  requireRole(UserRoleType.MENTOR),
+  requireRole(UserRoleType.MENTOR, UserRoleType.ADMIN),
   validate(approveReviewSchema),
   controller.approveReview.bind(controller),
 );
 
 router.patch(
   "/:reviewId/reject",
-  requireRole(UserRoleType.MENTOR),
+  requireRole(UserRoleType.MENTOR, UserRoleType.ADMIN),
   validate(rejectReviewSchema),
   controller.rejectReview.bind(controller),
 );
@@ -109,7 +109,7 @@ router.patch(
 // Audit history
 router.get(
   "/history",
-  requireRole(UserRoleType.MENTOR),
+  requireRole(UserRoleType.MENTOR, UserRoleType.ADMIN),
   controller.getMentorHistory.bind(controller),
 );
 router.get("/history/:contentId", controller.getReviewHistory.bind(controller));
