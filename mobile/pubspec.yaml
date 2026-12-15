@@ -12,7 +12,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.2.2
   flutter_secure_storage: ^9.2.2
-  agora_rtc_engine: ^6.3.2
+  # Keep the web bridge in web/index.html in sync with this version.
+  agora_rtc_engine: 6.6.4
   permission_handler: ^11.3.1
   video_player: ^2.10.1
   file_picker: 8.3.7

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../models/models.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../../core/constants/app_colors.dart';
 import '../../services/api_service.dart';
 import '../../state/app_state.dart';
 import '../authentication/login_screen.dart';
@@ -16,20 +18,29 @@ class WorkspaceLinks extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Wrap(spacing: 12, children: [
-          for (final item in [
-            (Icons.calendar_month, 'Classes', false),
-            (Icons.description_outlined, 'Study notes', true)
-          ])
-            OutlinedButton.icon(
-                icon: Icon(item.$1),
-                label: Text(item.$2),
-                onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) =>
-                            WorkspaceScreen(startWithNotes: item.$3)))),
-        ]),
+        child: LayoutBuilder(builder: (context, box) {
+          final sideBySide = box.maxWidth >= 300 &&
+              MediaQuery.textScalerOf(context).scale(14) < 24;
+          final width = sideBySide ? (box.maxWidth - 12) / 2 : box.maxWidth;
+          return Wrap(spacing: 12, runSpacing: 8, children: [
+            for (final item in [
+              (Icons.calendar_month, 'Classes', false),
+              (Icons.description_outlined, 'Study notes', true)
+            ])
+              SizedBox(
+                  width: width,
+                  child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                          backgroundColor: AppColors.surface),
+                      icon: Icon(item.$1),
+                      label: Text(item.$2),
+                      onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) =>
+                                  WorkspaceScreen(startWithNotes: item.$3))))),
+          ]);
+        }),
       );
 }
 
@@ -63,7 +74,13 @@ class _WorkspaceState extends State<WorkspaceScreen> {
       await work();
       if (mounted) reload();
     } catch (e) {
-      if (mounted) message(e.toString());
+      if (mounted) {
+        message(e is ApiException
+            ? e.message
+            : e is FormatException
+                ? e.message
+                : 'This action could not be completed. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -252,14 +269,47 @@ class _WorkspaceState extends State<WorkspaceScreen> {
                                 }
                                 if (snap.hasError) {
                                   return Center(
-                                      child: Text(
-                                          'Could not load ${labels[section]}. ${snap.error}'));
+                                      child: SingleChildScrollView(
+                                          child: EmptyState(
+                                              icon: Icons.cloud_off_outlined,
+                                              title:
+                                                  'Could not load ${labels[section]!.toLowerCase()}',
+                                              message:
+                                                  'Check your connection and try again.',
+                                              actionLabel: 'Try again',
+                                              onAction: reload)));
                                 }
                                 final items = snap.data ?? [];
                                 if (items.isEmpty) {
+                                  final (icon, hint) = switch (section) {
+                                    _Section.classes => (
+                                        Icons.calendar_today_outlined,
+                                        admin
+                                            ? 'Add a mentor, then schedule a class here.'
+                                            : teaching
+                                                ? 'Schedule your first class and submit it for review.'
+                                                : 'Approved classes for your age group will appear here.'
+                                      ),
+                                    _Section.notes => (
+                                        Icons.description_outlined,
+                                        'Share a PDF, text or Markdown file up to 2 MB.'
+                                      ),
+                                    _Section.mentors => (
+                                        Icons.school_outlined,
+                                        'Add a mentor to give them access to their teaching dashboard.'
+                                      ),
+                                    _Section.students => (
+                                        Icons.people_outline,
+                                        'Students appear here after they create an account.'
+                                      ),
+                                  };
                                   return Center(
-                                      child: Text(
-                                          'No ${labels[section]!.toLowerCase()} yet.'));
+                                      child: SingleChildScrollView(
+                                          child: EmptyState(
+                                              icon: icon,
+                                              title:
+                                                  'No ${labels[section]!.toLowerCase()} yet',
+                                              message: hint)));
                                 }
                                 return ListView.builder(
                                     padding: const EdgeInsets.all(16),
@@ -302,7 +352,7 @@ class _WorkspaceState extends State<WorkspaceScreen> {
                                         case _Section.students:
                                           title = _name(r);
                                           detail =
-                                              '${r['email']} · ${r['accountStatus']}';
+                                              '${r['email']} · ${_status(r['accountStatus'])}';
                                           final active =
                                               r['accountStatus'] == 'ACTIVE';
                                           action(
@@ -330,7 +380,7 @@ class _WorkspaceState extends State<WorkspaceScreen> {
                                                       v['status'] ==
                                                       'PENDING_REVIEW');
                                           detail =
-                                              '${r['subject']} · ${_name(r['tutor']['user'])}\n${MaterialLocalizations.of(context).formatMediumDate(date)} · ${TimeOfDay.fromDateTime(date).format(context)} · ${r['durationMinutes']} min\n${pending ? 'Awaiting review' : r['status']}';
+                                              '${r['subject']} · ${_name(r['tutor']['user'])}\n${MaterialLocalizations.of(context).formatMediumDate(date)} · ${TimeOfDay.fromDateTime(date).format(context)} · ${r['durationMinutes']} min\n${r['status'] == 'SCHEDULED' && pending ? 'Awaiting review' : _status(r['status'])}';
                                           if (r['status'] == 'SCHEDULED' &&
                                               date.isAfter(DateTime.now())) {
                                             if (teaching) {
@@ -348,18 +398,30 @@ class _WorkspaceState extends State<WorkspaceScreen> {
                                                 });
                                               }
                                             } else {
-                                              action('Book class', () async {
-                                                if (await confirm(
-                                                    'Book $title?')) {
-                                                  await api.postCore(
-                                                      '/sessions/${r['id']}/book');
-                                                  await state.loadHome();
-                                                  if (mounted) {
-                                                    message(
-                                                        'Booking confirmed. See Sessions.');
+                                              if (state.sessions.any((s) =>
+                                                  s.id == r['id'] &&
+                                                  s.status ==
+                                                      SessionStatus.upcoming)) {
+                                                actions.add(const Chip(
+                                                    avatar: Icon(
+                                                        Icons
+                                                            .check_circle_outline,
+                                                        size: 18),
+                                                    label: Text('Booked')));
+                                              } else {
+                                                action('Book class', () async {
+                                                  if (await confirm(
+                                                      'Book $title?')) {
+                                                    await api.postCore(
+                                                        '/sessions/${r['id']}/book');
+                                                    await state.loadHome();
+                                                    if (mounted) {
+                                                      message(
+                                                          'Booking confirmed. See Sessions.');
+                                                    }
                                                   }
-                                                }
-                                              });
+                                                });
+                                              }
                                             }
                                           }
                                       }
@@ -374,7 +436,12 @@ class _WorkspaceState extends State<WorkspaceScreen> {
                                                         style: Theme.of(context)
                                                             .textTheme
                                                             .titleLarge),
-                                                    Text(detail),
+                                                    const SizedBox(height: 6),
+                                                    Text(detail,
+                                                        style: const TextStyle(
+                                                            color: AppColors
+                                                                .textSecondary,
+                                                            height: 1.45)),
                                                     Wrap(children: actions)
                                                   ])));
                                     });
@@ -382,6 +449,10 @@ class _WorkspaceState extends State<WorkspaceScreen> {
                     ])))));
   }
 }
+
+String _status(String value) => value.isEmpty
+    ? ''
+    : value[0] + value.substring(1).toLowerCase().replaceAll('_', ' ');
 
 String _name(dynamic u) =>
     [u['firstName'], u['lastName']].whereType<String>().join(' ');
@@ -398,6 +469,7 @@ class _ClassFormState extends State<_ClassForm> {
   final key = GlobalKey<FormState>();
   late String title = widget.row?['title'] ?? '',
       subject = widget.row?['subject'] ?? '';
+  String? timeError;
   late int duration = widget.row?['durationMinutes'] ?? 60;
   late DateTime start = widget.row == null
       ? DateTime.now().add(const Duration(days: 1))
@@ -446,6 +518,10 @@ class _ClassFormState extends State<_ClassForm> {
                             ? 'Choose 15 to 180 minutes'
                             : null,
                         onChanged: (v) => duration = int.tryParse(v) ?? 0),
+                    if (timeError != null)
+                      Text(timeError!,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error)),
                     TextButton.icon(
                         icon: const Icon(Icons.event),
                         label: Text(
@@ -462,8 +538,11 @@ class _ClassFormState extends State<_ClassForm> {
                               context: context,
                               initialTime: TimeOfDay.fromDateTime(start));
                           if (time != null && mounted) {
-                            setState(() => start = DateTime(day.year, day.month,
-                                day.day, time.hour, time.minute));
+                            setState(() {
+                              start = DateTime(day.year, day.month, day.day,
+                                  time.hour, time.minute);
+                              timeError = null;
+                            });
                           }
                         }),
                   ]))),
@@ -473,6 +552,11 @@ class _ClassFormState extends State<_ClassForm> {
                 child: const Text('Back')),
             FilledButton(
                 onPressed: () {
+                  if (!start.isAfter(DateTime.now())) {
+                    setState(
+                        () => timeError = 'Choose a future date and time.');
+                    return;
+                  }
                   if (key.currentState!.validate()) {
                     Navigator.pop(context, {
                       'title': title,
@@ -522,6 +606,9 @@ class _MentorFormState extends State<_MentorForm> {
                       TextFormField(
                           initialValue: values[k],
                           obscureText: k == 'password',
+                          keyboardType: k == 'email'
+                              ? TextInputType.emailAddress
+                              : TextInputType.text,
                           decoration: InputDecoration(
                               labelText: {
                             'firstName': 'First name',
@@ -532,8 +619,11 @@ class _MentorFormState extends State<_MentorForm> {
                             'password': 'Initial password'
                           }[k]),
                           onChanged: (v) => values[k] = v,
-                          validator: (v) =>
-                              k == 'password' && (v ?? '').length < 10
+                          validator: (v) => k == 'email' &&
+                                  !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                      .hasMatch((v ?? '').trim())
+                              ? 'Enter a valid email address'
+                              : k == 'password' && (v ?? '').length < 10
                                   ? 'Use at least 10 characters'
                                   : !['bio', 'subjects'].contains(k) &&
                                           (v ?? '').trim().isEmpty

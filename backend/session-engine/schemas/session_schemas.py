@@ -40,6 +40,7 @@ class SessionResponse(BaseModel):
 
 
 class VideoCredentialResponse(BaseModel):
+    app_id: str = ""
     token: str
     channel_name: str
     uid: str

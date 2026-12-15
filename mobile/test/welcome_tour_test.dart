@@ -109,8 +109,8 @@ void main() {
     await tester.tap(find.text('18 or older').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Checkbox));
-    await tester.ensureVisible(find.text('SIGN UP'));
-    await tester.tap(find.text('SIGN UP'));
+    await tester.ensureVisible(find.text('Create student account'));
+    await tester.tap(find.text('Create student account'));
     await tester.pumpAndSettle();
     expect(find.byType(WelcomeTour), findsOneWidget);
     await tester.drag(find.byType(PageView), const Offset(0, -650));

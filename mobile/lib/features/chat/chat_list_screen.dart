@@ -43,7 +43,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ? const EmptyState(
                     icon: Icons.forum_outlined,
                     title: 'No conversations',
-                    message: 'Open a tutor profile and tap the chat button to ask a doubt.',
+                    message: 'Open a mentor profile and tap the chat button to ask a doubt.',
                   )
                 : ListView.separated(
                     itemCount: chats.length,

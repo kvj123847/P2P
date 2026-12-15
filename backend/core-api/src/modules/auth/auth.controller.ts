@@ -194,7 +194,7 @@ export class AuthController {
       res.status(200).json({
         success: true,
         message: result.emailEnabled
-          ? 'If an account exists with that email, a password reset link has been dispatched.'
+          ? 'If this address has an account, check its inbox for a password reset link.'
           : 'Password reset email delivery is currently unavailable.',
       });
     } catch (err) {

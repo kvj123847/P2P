@@ -15,27 +15,6 @@ from services.notification_manager import NotificationManager
 from services.session_manager import SessionManager
 
 
-class FakeVideoProvider(VideoProvider):
-    """Zero-config provider used until real Agora credentials exist, so the
-    app boots and is fully testable without any external service."""
-
-    def create_room(self, session_id: str) -> str:
-        return f"room-{session_id}"
-
-    def generate_token(self, *, channel_name: str, user_id: str, ttl_seconds: int):
-        from providers.video.video_provider import VideoToken
-        import time
-
-        return VideoToken(token=f"fake-token-{channel_name}-{user_id}", channel_name=channel_name,
-                           uid=user_id, expires_at=time.time() + ttl_seconds)
-
-    def revoke_room(self, channel_name: str) -> None:
-        return None
-
-    def estimated_cost_per_minute(self, participant_count: int) -> float:
-        return 0.0
-
-
 def _build_video_provider() -> VideoProvider:
     if settings.video_provider_name == "agora":
         return AgoraProvider()

@@ -7,7 +7,7 @@ import 'package:peer_learning_mobile/features/content/course_reader_screen.dart'
 import 'package:peer_learning_mobile/features/onboarding/age_verification_screen.dart';
 import 'package:peer_learning_mobile/features/payments/payment_history_screen.dart';
 import 'package:peer_learning_mobile/models/models.dart';
-import 'package:peer_learning_mobile/mock_data/mock_data.dart';
+import 'fixtures/mock_data.dart';
 import 'package:peer_learning_mobile/state/app_state.dart';
 
 void main() {

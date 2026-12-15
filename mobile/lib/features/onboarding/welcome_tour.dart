@@ -17,9 +17,9 @@ typedef _Chapter = ({
 const _discover = (
   title: 'Find your people.',
   detail:
-      'In Explore, search for a subject. Open a tutor profile to see what they teach and what a session costs.',
+      'In Explore, search for a subject. Open a mentor profile to see what they teach and what a session costs.',
   screen: 'Explore',
-  action: 'Find a tutor',
+  action: 'Find a mentor',
   icon: Icons.travel_explore,
 );
 const _book = (
@@ -33,7 +33,7 @@ const _book = (
 const _join = (
   title: 'Meet in Sessions.',
   detail:
-      'Open Sessions to find your booking. When it’s time, open the session to join your tutor.',
+      'Open Sessions to find your booking. When it’s time, open the session to join your mentor.',
   screen: 'Sessions',
   action: 'Upcoming sessions',
   icon: Icons.videocam_outlined,

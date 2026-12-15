@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { Prisma } from "@prisma/client";
 import { Request, RequestHandler, Router } from "express";
 import { z } from "zod";
 import { prisma } from "@/config/database";
@@ -163,6 +164,56 @@ const scheduledAt = z
   .string()
   .datetime()
   .refine((v) => new Date(v) > new Date(), "Choose a future start time");
+
+router.post("/courses/:id/call-request", requireRole("LEARNER"), handle(async (r) => {
+  const result = await prisma.courseEnrollment.updateMany({
+    where: { courseId: r.params.id, learnerId: r.user!.id,
+      course: { ageTierFilter: r.user!.ageTier } },
+    data: { callRequestedAt: new Date() },
+  });
+  if (!result.count) throw ApiError.notFound("Course enrollment not found");
+  return { requested: true };
+}));
+
+const eligible = (r: Request) => ({
+  callRequestedAt: { not: null },
+  course: { tutor: { userId: r.user!.id }, ageTierFilter: r.user!.ageTier },
+  learner: { ageTier: r.user!.ageTier, accountStatus: "ACTIVE" as const, deletedAt: null },
+});
+
+router.get("/call-requests", requireRole("TUTOR"), handle(r =>
+  prisma.courseEnrollment.findMany({
+    where: eligible(r), orderBy: { callRequestedAt: "asc" },
+    select: { id: true, course: { select: { title: true } },
+      learner: { select: { firstName: true, lastName: true } } },
+  })
+));
+
+router.post("/call-requests/:id/invite", requireRole("TUTOR"), handle(r =>
+  prisma.$transaction(async tx => {
+    const where = { id: r.params.id, ...eligible(r) };
+    const entry = await tx.courseEnrollment.findFirst({
+      where, include: { course: true },
+    });
+    if (!entry) throw ApiError.notFound("Pending call request not found");
+    const claimed = await tx.courseEnrollment.updateMany({ where, data: { callRequestedAt: null } });
+    if (!claimed.count) throw ApiError.conflict("This request has already been handled");
+    const session = await tx.liveSession.create({
+      data: {
+        tutorId: entry.course.tutorId, title: entry.course.title + " · 1:1 help",
+        description: "Private course help", subject: entry.course.subject,
+        ageTierFilter: entry.course.ageTierFilter, sessionType: "ONE_ON_ONE",
+        scheduledAt: new Date(), durationMinutes: 30, maxParticipants: 1, price: 0,
+        bookings: { create: { learnerId: entry.learnerId, status: "CONFIRMED" } },
+      }, select: { id: true },
+    });
+    await tx.notification.create({ data: {
+      userId: entry.learnerId, type: "SESSION_REMINDER", title: "Private video call invitation",
+      body: "Your tutor invited you to a 30-minute call for " + entry.course.title + ". Open Sessions to join.",
+      data: { sessionId: session.id },
+    } });
+    return session;
+  }), 201));
 const classFields = z.object({
   title: z.string().trim().min(3).max(150),
   subject: z.string().trim().min(2).max(80),
@@ -237,12 +288,20 @@ router.post(
     });
   }, 201),
 );
+async function notifyClassMembers(tx: Prisma.TransactionClient, sessionId: string, title: string, body: string) {
+  const bookings = await tx.sessionBooking.findMany({
+    where: { sessionId, status: { in: ["PENDING", "CONFIRMED"] } }, select: { learnerId: true },
+  });
+  if (bookings.length) await tx.notification.createMany({ data: bookings.map(b => ({
+    userId: b.learnerId, type: "SESSION_REMINDER", title, body, data: { sessionId },
+  })) });
+}
 router.patch(
   "/classes/:id",
   teaching,
-  handle(async (r) => {
+  handle(r => prisma.$transaction(async tx => {
     const c = classFields.parse(r.body);
-    const result = await prisma.liveSession.updateMany({
+    const result = await tx.liveSession.updateMany({
       where: {
         id: r.params.id,
         status: "SCHEDULED",
@@ -252,8 +311,9 @@ router.patch(
       data: { ...c, scheduledAt: new Date(c.scheduledAt) },
     });
     if (!result.count) throw ApiError.notFound("Editable class not found");
+    await notifyClassMembers(tx, r.params.id, "Class updated", c.title + " · " + c.scheduledAt);
     return result;
-  }),
+  })),
 );
 router.post(
   "/classes/:id/approve",
@@ -287,6 +347,8 @@ router.delete(
       });
       if (!result.count)
         throw ApiError.notFound("Cancellable free class not found");
+      const slot = await tx.liveSession.findUniqueOrThrow({where: {id: r.params.id}, select: {title:true}});
+      await notifyClassMembers(tx, r.params.id, "Class cancelled", slot.title);
       await tx.sessionBooking.updateMany({
         where: {
           sessionId: r.params.id,

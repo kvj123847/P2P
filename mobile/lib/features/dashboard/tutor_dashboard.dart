@@ -30,7 +30,7 @@ class TutorDashboard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
           DashboardHeader(
-            greeting: 'Hi, ${state.name}',
+            greeting: state.name.trim().isEmpty ? 'Welcome back' : 'Hi, ${state.name}',
             subtitle: 'Ready to teach today?',
           ),
           const SizedBox(height: 18),

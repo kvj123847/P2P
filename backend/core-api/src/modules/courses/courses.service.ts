@@ -107,10 +107,17 @@ export class CoursesService {
       });
       if (!payment) throw ApiError.forbidden('Successful demo payment is required to enroll in this course');
     }
-    return prisma.courseEnrollment.upsert({
-      where: { courseId_learnerId: { courseId, learnerId: userId } },
-      create: { courseId, learnerId: userId },
-      update: {},
+    return prisma.$transaction(async tx => {
+      const inserted = await tx.courseEnrollment.createMany({
+        data: [{ courseId, learnerId: userId }], skipDuplicates: true,
+      });
+      if (inserted.count) await tx.notification.create({ data: {
+        userId, type: 'SYSTEM', title: 'Course enrollment confirmed',
+        body: course.title, data: { courseId },
+      } });
+      return tx.courseEnrollment.findUniqueOrThrow({
+        where: { courseId_learnerId: { courseId, learnerId: userId } },
+      });
     });
   }
 

@@ -9,8 +9,9 @@ import pytest
 # Allow `import core`, `import services`, etc. when running pytest from repo root.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from deps import FakeVideoProvider
-from integrations.p1_client import BookingRecord, FakeP1Client, Identity
+from tests.fakes import FakeVideoProvider
+from integrations.p1_client import BookingRecord, Identity
+from tests.fakes import FakeP1Client
 from services.chat_manager import ChatManager
 from services.notification_manager import NotificationManager
 from services.session_manager import SessionManager

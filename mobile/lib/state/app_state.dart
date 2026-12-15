@@ -49,10 +49,6 @@ class AppState extends ChangeNotifier {
   // ---------- Sessions / chat / payments ----------
   List<Session> sessions = [];
   List<ChatThread> chats = [];
-  List<PaymentTransaction> transactions = [];
-  List<PaymentTransaction> earnings = [];
-  double walletBalance = 0;
-  double tutorBalance = 0;
 
   // ---------- Mentor review ----------
   final List<Submission> submissions = [];
@@ -316,11 +312,8 @@ class AppState extends ChangeNotifier {
     _courses.clear();
     sessions.clear();
     chats.clear();
-    transactions.clear();
-    earnings.clear();
     submissions.clear();
     notifications.clear();
-    walletBalance = tutorBalance = 0;
     welcomeTourPending = false;
     isLoggedIn = false;
     role = UserRole.learner;
@@ -412,11 +405,6 @@ class AppState extends ChangeNotifier {
       if (!c.isFree) return 'Paid enrollment is unavailable during the pilot';
       await _api.postCore('/courses/${c.id}/enroll');
       enrolledCourseIds.add(c.id);
-      _notify(
-        'Enrolled successfully',
-        'You can now access "${c.title}".',
-        Icons.check_circle_outline,
-      );
       notifyListeners();
       return null;
     } on ApiException catch (error) {
@@ -610,42 +598,6 @@ class AppState extends ChangeNotifier {
   }
 
   // ======================================================
-  // Wallet / earnings
-  // ======================================================
-
-  void topUpWallet(double amount) {
-    walletBalance += amount;
-    transactions.insert(
-      0,
-      PaymentTransaction(
-        id: 'p${DateTime.now().millisecondsSinceEpoch}',
-        title: 'Wallet top-up',
-        amount: amount,
-        date: DateTime.now(),
-        isCredit: true,
-        method: 'UPI',
-      ),
-    );
-    notifyListeners();
-  }
-
-  void requestPayout(double amount) {
-    tutorBalance -= amount;
-    earnings.insert(
-      0,
-      PaymentTransaction(
-        id: 'e${DateTime.now().millisecondsSinceEpoch}',
-        title: 'Payout to bank',
-        amount: amount,
-        date: DateTime.now(),
-        isCredit: false,
-        method: 'Payout',
-      ),
-    );
-    notifyListeners();
-  }
-
-  // ======================================================
   // Notifications
   // ======================================================
 
@@ -674,12 +626,9 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void _notify(String title, String body, IconData icon) {
-    notifications.insert(
-      0,
-      AppNotification(
-          title: title, body: body, icon: icon, time: DateTime.now()),
-    );
+  Future<void> refreshNotifications() async {
+    _mapNotifications(await _api.getCore(Endpoints.notifications));
+    notifyListeners();
   }
 
   List<Map<String, dynamic>> _dataList(Map<String, dynamic> response) {

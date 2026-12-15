@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../mock_data/mock_data.dart';
+import '../../core/constants/subjects.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../dashboard/main_shell.dart';
@@ -59,7 +59,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             const SizedBox(height: 8),
             Text(
               teaching
-                  ? 'Learners will see this on your tutor profile.'
+                  ? 'Learners will see this on your mentor profile.'
                   : 'This helps us recommend the right tutors and courses.',
               style: const TextStyle(color: AppColors.textSecondary),
             ),
@@ -105,7 +105,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: MockData.subjects.map((s) {
+              children: courseSubjects.map((s) {
                 final sel = _subjects.contains(s);
                 return FilterChip(
                   label: Text(s),

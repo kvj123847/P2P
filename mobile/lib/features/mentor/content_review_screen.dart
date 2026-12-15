@@ -60,8 +60,8 @@ class _ContentReviewScreenState extends State<ContentReviewScreen> {
     showSnack(
       context,
       approve
-          ? 'Approved. The tutor can now publish this course.'
-          : 'Feedback sent to the tutor.',
+          ? 'Approved. The mentor can now publish this course.'
+          : 'Feedback sent to the mentor.',
     );
     Navigator.pop(context);
   }
@@ -154,7 +154,7 @@ class _ContentReviewScreenState extends State<ContentReviewScreen> {
             const SizedBox(height: 12),
             CustomTextField(
               controller: _feedback,
-              label: 'Feedback for tutor',
+              label: 'Feedback for mentor',
               hint: 'Required when rejecting. Be specific and kind.',
               maxLines: 3,
             ),

@@ -18,6 +18,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Header
 
 from core.auth import get_current_identity
+from core.config import settings
 from deps import get_session_manager
 from integrations.p1_client import Identity
 from models.session import SessionStatus
@@ -111,7 +112,7 @@ async def get_video_credential(
         authorization.removeprefix("Bearer ").strip(),
     )
     return VideoCredentialResponse(
-        token=token.token, channel_name=token.channel_name, uid=token.uid, expires_at=token.expires_at
+        app_id=settings.agora_app_id, token=token.token, channel_name=token.channel_name, uid=token.uid, expires_at=token.expires_at
     )
 
 
@@ -130,7 +131,7 @@ async def join_session(
         authorization.removeprefix("Bearer ").strip(),
     )
     return VideoCredentialResponse(
-        token=token.token, channel_name=token.channel_name, uid=token.uid, expires_at=token.expires_at
+        app_id=settings.agora_app_id, token=token.token, channel_name=token.channel_name, uid=token.uid, expires_at=token.expires_at
     )
 
 

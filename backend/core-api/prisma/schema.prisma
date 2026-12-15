@@ -411,6 +411,7 @@ model CourseEnrollment {
   courseId   String
   learnerId  String
   enrolledAt DateTime @default(now())
+  callRequestedAt DateTime?
 
   course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
   learner User   @relation(fields: [learnerId], references: [id], onDelete: Cascade)

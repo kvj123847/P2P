@@ -49,7 +49,7 @@ class LearnerDashboard extends StatelessWidget {
                 horizontalPadding, 16, horizontalPadding, 24),
             children: [
               DashboardHeader(
-                greeting: 'Hi, ${state.name}',
+                greeting: state.name.trim().isEmpty ? 'Welcome back' : 'Hi, ${state.name}',
                 subtitle: 'Your learning today',
               ),
               const SizedBox(height: 16),
@@ -148,7 +148,7 @@ class LearnerDashboard extends StatelessWidget {
               if (tutors.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 SectionHeader(
-                    title: 'Find a tutor',
+                    title: 'Find a mentor',
                     action: 'See all',
                     onAction: () => onExplore()),
                 for (final t in tutors.take(3)) ...[
@@ -290,8 +290,8 @@ class _FeaturedLearningPanel extends StatelessWidget {
     final course =
         state.enrolledCourses.where((c) => state.progressOf(c) < 1).firstOrNull;
     String title = 'What would you like to learn?';
-    String subtitle = 'Explore subjects and book time with a peer tutor.';
-    String action = 'Find a tutor';
+    String subtitle = 'Explore subjects and book time with a peer mentor.';
+    String action = 'Find a mentor';
     VoidCallback open = onExplore;
     if (session != null) {
       title = session.title;

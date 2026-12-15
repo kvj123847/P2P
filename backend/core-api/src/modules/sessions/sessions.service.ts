@@ -175,6 +175,10 @@ export class SessionsService {
           create: { sessionId, learnerId: learnerUserId, status: BookingStatus.CONFIRMED },
           update: { status: BookingStatus.CONFIRMED },
         });
+        await tx.notification.create({ data: {
+          userId: learnerUserId, type: 'BOOKING_CONFIRMED', title: 'Class booking confirmed',
+          body: slot.title, data: { sessionId, bookingId: booking.id },
+        } });
         return { bookingId: booking.id, sessionId, status: booking.status, scheduledAt: slot.scheduledAt };
       });
     }

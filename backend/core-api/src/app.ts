@@ -41,6 +41,7 @@ app.use(
             directives: {
               defaultSrc: ["'self'"],
               scriptSrc: [
+                'https://download.agora.io',
                 "'self'",
                 "'unsafe-eval'",
                 "'wasm-unsafe-eval'",
@@ -48,6 +49,7 @@ app.use(
                 'https://fonts.gstatic.com',
               ],
               scriptSrcElem: [
+                'https://download.agora.io',
                 "'self'",
                 "'unsafe-eval'",
                 "'wasm-unsafe-eval'",
@@ -183,6 +185,17 @@ app.get(`/api/${env.API_VERSION}/readyz`, readinessHandler);
 
 // ── 4. API Routes Mounting ───────────────────────────────────────────────────
 const apiPrefix = `/api/${env.API_VERSION}`;
+
+// Let the web client discover the separately deployed video service at runtime.
+app.get(`${apiPrefix}/video-config`, (_req, res) => {
+  const endpoint = process.env.SESSION_ENGINE_BASE_URL;
+  res.set('Cache-Control', 'no-store');
+  if (!endpoint || !URL.canParse(endpoint) || new URL(endpoint).protocol !== 'https:') {
+    res.status(503).json({ error: { message: 'Video calls are unavailable on this server.' } });
+    return;
+  }
+  res.json({ data: { origin: new URL(endpoint).origin } });
+});
 
 app.use(`${apiPrefix}/auth`, authRoutes);
 app.use(`${apiPrefix}/users`, usersRoutes);

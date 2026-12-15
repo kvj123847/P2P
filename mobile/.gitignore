@@ -13,3 +13,4 @@ pubspec.lock
 *.iml
 .vscode/
 .DS_Store
+flutter_*.log

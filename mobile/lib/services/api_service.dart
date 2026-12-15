@@ -29,10 +29,9 @@ class ApiConfig {
 
     const coreUrl = String.fromEnvironment('CORE_API_BASE_URL');
     const sessionUrl = String.fromEnvironment('SESSION_ENGINE_BASE_URL');
-    if (coreUrl.isEmpty || sessionUrl.isEmpty) {
+    if (coreUrl.isEmpty) {
       throw StateError(
-        'Production builds require CORE_API_BASE_URL and '
-        'SESSION_ENGINE_BASE_URL via --dart-define.',
+        'Production builds require CORE_API_BASE_URL via --dart-define.',
       );
     }
     final coreUri = Uri.tryParse(coreUrl);
@@ -40,9 +39,8 @@ class ApiConfig {
     if (coreUri == null ||
         !coreUri.isAbsolute ||
         coreUri.scheme != 'https' ||
-        sessionUri == null ||
-        !sessionUri.isAbsolute ||
-        sessionUri.scheme != 'https') {
+        (sessionUrl.isNotEmpty &&
+            (sessionUri == null || sessionUri.host.isEmpty || sessionUri.scheme != 'https'))) {
       throw const FormatException(
         'Production API URLs must be absolute HTTPS URLs.',
       );
@@ -126,14 +124,26 @@ class ApiClient {
           {Map<String, dynamic>? body}) =>
       _request('DELETE', _uri(_config.coreApiBaseUrl, path), body: body);
 
+  Future<Uri> _sessionUri(String path) async {
+    if (_config.sessionEngineBaseUrl.isNotEmpty) {
+      return _uri(_config.sessionEngineBaseUrl, path);
+    }
+    final response = await getCore('/video-config');
+    final origin = Uri.tryParse(response['data']?['origin']?.toString() ?? '');
+    if (origin == null || origin.scheme != 'https' || origin.host.isEmpty) {
+      throw const ApiException(503, 'Video service is unavailable.');
+    }
+    return _uri(origin.origin, path);
+  }
+
   Future<Map<String, dynamic>> postSession(
     String path, {
     Map<String, dynamic>? body,
-  }) =>
-      _request('POST', _uri(_config.sessionEngineBaseUrl, path), body: body);
+  }) async =>
+      _request('POST', await _sessionUri(path), body: body);
 
-  Future<Map<String, dynamic>> getSession(String path) =>
-      _request('GET', _uri(_config.sessionEngineBaseUrl, path));
+  Future<Map<String, dynamic>> getSession(String path) async =>
+      _request('GET', await _sessionUri(path));
 
   Uri _uri(String base, String path, [Map<String, String>? query]) {
     final uri = Uri.parse('$base$path');

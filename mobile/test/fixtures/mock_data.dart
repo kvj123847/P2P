@@ -1,20 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../models/models.dart';
+import 'package:peer_learning_mobile/models/models.dart';
 
-/// Mock data so the whole frontend can be demonstrated before the backend
-/// exists. Replace these with REST API calls later (see services/api_service.dart).
+/// Sample records for widget tests.
 class MockData {
-  static const List<String> subjects = [
-    'Maths',
-    'Physics',
-    'Chemistry',
-    'Biology',
-    'Computer Science',
-    'English',
-    'Electronics',
-    'AI / ML',
-  ];
+
 
   static const List<Tutor> tutors = [
     // ---------- College tier ----------

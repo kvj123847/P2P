@@ -75,6 +75,8 @@ class CustomTextField extends StatefulWidget {
   final TextEditingController controller;
   final String hint;
   final IconData? icon;
+  final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onFieldSubmitted;
   final bool isPassword;
   final TextInputType keyboardType;
   final String? Function(String?)? validator;
@@ -86,6 +88,8 @@ class CustomTextField extends StatefulWidget {
     required this.controller,
     required this.hint,
     this.icon,
+    this.autofillHints,
+    this.onFieldSubmitted,
     this.isPassword = false,
     this.keyboardType = TextInputType.text,
     this.validator,
@@ -104,6 +108,8 @@ class _CustomTextFieldState extends State<CustomTextField> {
   Widget build(BuildContext context) {
     final field = TextFormField(
       controller: widget.controller,
+      autofillHints: widget.autofillHints,
+      onFieldSubmitted: widget.onFieldSubmitted,
       obscureText: widget.isPassword && _obscure,
       keyboardType: widget.keyboardType,
       validator: widget.validator,

@@ -247,6 +247,9 @@ class SessionManager:
         session = self.get(session_id)
         self.participant_manager.leave(session_id, user_id)
 
+        # Scheduled rooms remain joinable until Core revokes access or the slot ends.
+        if isinstance(self.p1_client, HttpP1Client):
+            return
         if session.type == SessionType.ONE_TO_ONE and self.participant_manager.connected_count(session_id) == 0:
             self._complete(session)
         elif session.type == SessionType.GROUP and self.participant_manager.connected_count(session_id) == 0:

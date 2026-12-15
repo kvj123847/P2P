@@ -20,7 +20,7 @@ class SessionController extends ChangeNotifier {
   final ApiClient _api;
   final String _appId;
   RtcEngine? engine;
-  int? remoteUid;
+  final Set<int> remoteUids = {};
   bool reconnecting = false;
   SessionConnectionState state = SessionConnectionState.idle;
   String? sessionId;
@@ -37,12 +37,17 @@ class SessionController extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
-      final permissions = await [
-        Permission.camera,
-        Permission.microphone,
-      ].request();
-      if (!permissions.values.every((status) => status.isGranted)) {
-        throw const ApiException(403, 'Camera and microphone permissions are required');
+      if (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) {
+        final permissions = await [
+          Permission.camera,
+          Permission.microphone,
+        ].request();
+        if (!permissions.values.every((status) => status.isGranted)) {
+          throw const ApiException(
+              403, 'Camera and microphone permissions are required');
+        }
       }
       final response = await _api.postSession('/sessions/$id/video-token');
       final data = response['data'] is Map<String, dynamic>
@@ -59,15 +64,26 @@ class SessionController extends ChangeNotifier {
       final channel = channelName;
       final token = rtcToken;
       final localUid = int.tryParse(uid ?? '');
-      if (_appId.isEmpty || channel == null || token == null || localUid == null) {
+      final appId = data['app_id']?.toString() ?? _appId;
+      if (appId.isEmpty ||
+          channel == null ||
+          token == null ||
+          localUid == null) {
         throw const ApiException(500, 'Video configuration was incomplete');
       }
-      await _initializeEngine();
+      await _initializeEngine(appId);
       await engine!.joinChannel(
         token: token,
         channelId: channel,
         uid: localUid,
-        options: const ChannelMediaOptions(),
+        options: const ChannelMediaOptions(
+          channelProfile: ChannelProfileType.channelProfileCommunication,
+          clientRoleType: ClientRoleType.clientRoleBroadcaster,
+          publishCameraTrack: true,
+          publishMicrophoneTrack: true,
+          autoSubscribeAudio: true,
+          autoSubscribeVideo: true,
+        ),
       );
       // The connected state is set by onJoinChannelSuccess, not by token retrieval.
     } on ApiException catch (error) {
@@ -85,9 +101,13 @@ class SessionController extends ChangeNotifier {
     state = SessionConnectionState.leaving;
     notifyListeners();
     try {
-      await engine?.leaveChannel();
-      await engine?.release();
-      engine = null;
+      try {
+        await engine?.leaveChannel();
+      } finally {
+        await engine?.release();
+        engine = null;
+        remoteUids.clear();
+      }
       if (sessionId != null) {
         await _api.postSession('/sessions/$sessionId/leave');
       }
@@ -96,8 +116,8 @@ class SessionController extends ChangeNotifier {
       channelName = null;
       rtcToken = null;
       uid = null;
-    } on ApiException catch (error) {
-      errorMessage = error.message;
+    } catch (error) {
+      errorMessage = error.toString();
       state = SessionConnectionState.error;
     }
     notifyListeners();
@@ -115,10 +135,13 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _initializeEngine() async {
+  Future<void> _initializeEngine(String appId) async {
     if (engine != null) return;
     final rtcEngine = createAgoraRtcEngine();
-    await rtcEngine.initialize(RtcEngineContext(appId: _appId));
+    engine = rtcEngine;
+    await rtcEngine.initialize(RtcEngineContext(
+        appId: appId,
+        channelProfile: ChannelProfileType.channelProfileCommunication));
     rtcEngine.registerEventHandler(RtcEngineEventHandler(
       onJoinChannelSuccess: (_, __) {
         state = SessionConnectionState.connected;
@@ -126,16 +149,17 @@ class SessionController extends ChangeNotifier {
         notifyListeners();
       },
       onUserJoined: (_, id, __) {
-        remoteUid = id;
+        remoteUids.add(id);
         notifyListeners();
       },
       onUserOffline: (_, id, __) {
-        if (remoteUid == id) remoteUid = null;
+        remoteUids.remove(id);
         notifyListeners();
       },
       onTokenPrivilegeWillExpire: (_, __) => _renewToken(),
       onConnectionStateChanged: (_, connectionState, __) {
-        reconnecting = connectionState == ConnectionStateType.connectionStateReconnecting;
+        reconnecting =
+            connectionState == ConnectionStateType.connectionStateReconnecting;
         if (connectionState == ConnectionStateType.connectionStateFailed) {
           errorMessage = 'Video connection failed';
           state = SessionConnectionState.error;
@@ -150,7 +174,6 @@ class SessionController extends ChangeNotifier {
     ));
     await rtcEngine.enableVideo();
     await rtcEngine.startPreview();
-    engine = rtcEngine;
   }
 
   Future<void> _renewToken() async {
@@ -162,7 +185,10 @@ class SessionController extends ChangeNotifier {
           ? response['data'] as Map<String, dynamic>
           : response;
       final token = data['token']?.toString();
-      if (token == null) throw const ApiException(500, 'Token renewal response was incomplete');
+      if (token == null) {
+        throw const ApiException(500, 'Token renewal response was incomplete');
+      }
+      if (state == SessionConnectionState.leaving || engine == null) return;
       rtcToken = token;
       await engine!.renewToken(token);
     } on ApiException catch (error) {
@@ -170,11 +196,5 @@ class SessionController extends ChangeNotifier {
       state = SessionConnectionState.error;
       notifyListeners();
     }
-  }
-
-  @override
-  void dispose() {
-    engine?.release();
-    super.dispose();
   }
 }

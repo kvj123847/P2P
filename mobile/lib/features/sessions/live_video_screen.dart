@@ -8,7 +8,6 @@ import '../../core/utils/formatters.dart';
 import '../../models/models.dart';
 import '../../services/api_service.dart';
 import '../../services/session_controller.dart';
-import '../../state/app_state.dart';
 import 'call_widgets.dart';
 
 class LiveVideoScreen extends StatefulWidget {
@@ -27,14 +26,15 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
   int _seconds = 0;
   Timer? _timer;
   Offset _pip = const Offset(16, 90);
-  final List<CallMessage> _messages = [];
+  late final Future<void> _joining;
   late final SessionController _sessionController;
 
   @override
   void initState() {
     super.initState();
-    _sessionController = SessionController(ApiClient())..addListener(_onSessionChanged);
-    _join();
+    _sessionController = SessionController(ApiClient())
+      ..addListener(_onSessionChanged);
+    _joining = _join();
   }
 
   Future<void> _join() async {
@@ -43,7 +43,8 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
 
   void _onSessionChanged() {
     if (!mounted) return;
-    final connected = _sessionController.state == SessionConnectionState.connected;
+    final connected =
+        _sessionController.state == SessionConnectionState.connected;
     setState(() {
       _connecting = !connected;
       _micOn = _sessionController.microphoneEnabled;
@@ -60,9 +61,14 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
   void dispose() {
     _timer?.cancel();
     _sessionController.removeListener(_onSessionChanged);
-    _sessionController.leaveSession();
-    _sessionController.dispose();
+    unawaited(_release());
     super.dispose();
+  }
+
+  Future<void> _release() async {
+    await _joining;
+    await _sessionController.leaveSession();
+    _sessionController.dispose();
   }
 
   Future<void> _end() async {
@@ -70,9 +76,12 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Leave session?'),
-        content: const Text('You can rejoin while the session is still running.'),
+        content:
+            const Text('You can rejoin while the session is still running.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Stay')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(ctx, true),
@@ -83,15 +92,11 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
     );
     if (leave != true || !mounted) return;
     _timer?.cancel();
-    await _sessionController.leaveSession();
-    if (!mounted) return;
-    await showSessionFeedback(context, widget.session.tutorName);
-    if (mounted) Navigator.pop(context);
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final me = AppScope.of(context).name;
     final size = MediaQuery.of(context).size;
 
     return PopScope(
@@ -108,18 +113,7 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
               Positioned.fill(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 70, 12, 120),
-                  child: _connecting
-                      ? const Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CircularProgressIndicator(color: Colors.white),
-                              SizedBox(height: 16),
-                              Text('Connecting…', style: TextStyle(color: Colors.white70)),
-                            ],
-                          ),
-                        )
-                      : _remoteVideo(),
+                  child: _connecting ? _connectionMessage() : _remoteVideo(),
                 ),
               ),
               // Top bar
@@ -141,24 +135,32 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  color: Colors.white, fontWeight: FontWeight.w700)),
-                          Text('1:1 with ${widget.session.tutorName}',
-                              style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700)),
+                          Text(
+                              widget.session.type == SessionType.group
+                                  ? 'Group video call'
+                                  : 'Private video call',
+                              style: const TextStyle(
+                                  color: Colors.white60, fontSize: 12)),
                         ],
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
                         color: AppColors.error,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.circle, size: 8, color: Colors.white),
+                          const Icon(Icons.circle,
+                              size: 8, color: Colors.white),
                           const SizedBox(width: 6),
                           Text(Fmt.duration(_seconds),
-                              style: const TextStyle(color: Colors.white, fontSize: 12)),
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -186,7 +188,6 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
                           controller: VideoViewController(
                             rtcEngine: _sessionController.engine!,
                             canvas: const VideoCanvas(uid: 0),
-                            useFlutterTexture: true,
                           ),
                         ),
                       ),
@@ -214,14 +215,6 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
                       onTap: () => _sessionController.toggleCamera(),
                     ),
                     CallControl(
-                      icon: Icons.chat_bubble_outline,
-                      label: 'Chat',
-                      onTap: () async {
-                        await showInCallChat(context, _messages, me);
-                        if (mounted) setState(() {});
-                      },
-                    ),
-                    CallControl(
                       icon: Icons.call_end,
                       label: 'End',
                       color: AppColors.error,
@@ -239,26 +232,26 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
 
   Widget _remoteVideo() {
     final engine = _sessionController.engine;
-    final remoteUid = _sessionController.remoteUid;
-    if (engine == null) {
-      return _connectionMessage();
-    }
-    if (remoteUid == null) {
+    final ids = _sessionController.remoteUids.toList();
+    if (engine == null) return _connectionMessage();
+    if (ids.isEmpty) {
       return const Center(
-        child: Text('Waiting for the other participant…',
-            style: TextStyle(color: Colors.white70)),
-      );
+          child: Text('Waiting for others to join…',
+              style: TextStyle(color: Colors.white70)));
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: AgoraVideoView(
+    Widget tile(int id) => AgoraVideoView(
+        key: ValueKey(id),
         controller: VideoViewController.remote(
-          rtcEngine: engine,
-          canvas: VideoCanvas(uid: remoteUid),
-          connection: RtcConnection(channelId: _sessionController.channelName!),
-        ),
-      ),
-    );
+            rtcEngine: engine,
+            canvas: VideoCanvas(uid: id),
+            connection:
+                RtcConnection(channelId: _sessionController.channelName!)));
+    if (widget.session.type == SessionType.oneToOne) return tile(ids.first);
+    return GridView.count(
+        crossAxisCount: ids.length == 1 ? 1 : 2,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        children: ids.map(tile).toList());
   }
 
   Widget _connectionMessage() {
@@ -267,9 +260,11 @@ class _LiveVideoScreenState extends State<LiveVideoScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (message == null) const CircularProgressIndicator(color: Colors.white),
+          if (message == null)
+            const CircularProgressIndicator(color: Colors.white),
           const SizedBox(height: 16),
-          Text(message ?? 'Connecting…', style: const TextStyle(color: Colors.white70)),
+          Text(message ?? 'Connecting…',
+              style: const TextStyle(color: Colors.white70)),
         ],
       ),
     );

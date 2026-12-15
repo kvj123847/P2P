@@ -31,7 +31,7 @@ services:
       - key: ADMIN_URL
         sync: false
       - key: ALLOWED_ORIGINS
-        value: https://app.example.com,https://admin.example.com
+        sync: false
       - key: MOCK_SERVICES_ENABLED
         value: false
       - key: MOCK_DEMO_MODE
@@ -55,6 +55,8 @@ services:
     envVars:
       - key: APP_ENV
         value: production
+      - key: ALLOWED_ORIGINS
+        sync: false
       - key: HOST
         value: 0.0.0.0
       - key: P1_BASE_URL
@@ -73,5 +75,3 @@ services:
         value: 600
       - key: STRICT_TIER_REVERIFY
         value: true
-      - key: DEV_MOCK_DATA
-        value: false

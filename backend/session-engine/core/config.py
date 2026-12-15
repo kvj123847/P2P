@@ -31,6 +31,10 @@ class Settings:
     environment: str = os.getenv("APP_ENV", os.getenv("NODE_ENV", "development"))
     host: str = os.getenv("HOST", "0.0.0.0")
     port: int = _env_int("PORT", 8001)
+    allowed_origins: tuple[str, ...] = tuple(
+        origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+        if origin.strip() and origin.strip() != "*"
+    )
 
     # --- Person 1 backend integration (auth / tier / payment source of truth) ---
     p1_base_url: str = os.getenv("P1_BASE_URL", "https://example-core-api.internal")
@@ -56,7 +60,6 @@ class Settings:
 
     # --- Feature flags ---
     strict_tier_reverify_on_every_join: bool = _env_bool("STRICT_TIER_REVERIFY", True)
-    dev_mock_data: bool = _env_bool("DEV_MOCK_DATA", False)
 
     # --- Push delivery (infra is P1/shared platform concern; these are just client ids) ---
     fcm_server_key: str = os.getenv("FCM_SERVER_KEY", "")

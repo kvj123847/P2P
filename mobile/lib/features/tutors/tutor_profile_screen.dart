@@ -110,12 +110,12 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
         ]));
     final details =
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SectionHeader(title: 'About the tutor'),
+      const SectionHeader(title: 'About the mentor'),
       Text(tutor.bio.isEmpty ? 'This tutor has yet to add a bio.' : tutor.bio),
       TextButton.icon(
           onPressed: chat,
           icon: const Icon(Icons.chat_bubble_outline),
-          label: const Text('Message tutor')),
+          label: const Text('Message mentor')),
       const SizedBox(height: 16),
       const SectionHeader(title: 'Reviews'),
       Text(tutor.reviews == 0
@@ -136,7 +136,7 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
       ],
     ]);
     return Scaffold(
-        appBar: AppBar(title: const Text('Tutor profile')),
+        appBar: AppBar(title: const Text('Mentor profile')),
         body: Center(
             child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1100),

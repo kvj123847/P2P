@@ -113,6 +113,22 @@ class _CourseDetailsState extends State<CourseDetailsScreen> {
                 controller: scroll,
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
                 children: [
+                  if (enrolled)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.video_call),
+                      label: const Text('Request a 1:1 video call'),
+                      onPressed: saving ? null : () async {
+                        setState(() => saving = true);
+                        try {
+                          await ApiClient().postCore('/workspace/courses/${course.id}/call-request');
+                          if (context.mounted) showSnack(context, 'Request sent. Check Sessions for your invitation.');
+                        } on ApiException catch (e) {
+                          if (context.mounted) showSnack(context, e.message);
+                        } finally {
+                          if (mounted) setState(() => saving = false);
+                        }
+                      },
+                    ),
                   ClipRRect(
                       borderRadius: BorderRadius.circular(24),
                       child: SizedBox(
@@ -202,7 +218,7 @@ class _CourseDetailsState extends State<CourseDetailsScreen> {
                               Text(course.tutorName,
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w700)),
-                              Text(tutor?.institution ?? 'Peer tutor',
+                              Text(tutor?.institution ?? 'Peer mentor',
                                   style: const TextStyle(
                                       color: AppColors.textSecondary,
                                       fontSize: 13)),

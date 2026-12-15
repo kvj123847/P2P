@@ -32,7 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_loading || !_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     final state = AppScope.read(context);
     final error = await state.login(
@@ -49,8 +49,11 @@ class _LoginScreenState extends State<LoginScreen> {
   void _goNext(AppState state) {
     final route = state.welcomeTourPending
         ? MaterialPageRoute<void>(builder: (_) => WelcomeTour(role: state.role))
-        : dashboardEntrance(context, state.role == UserRole.mentor
-            ? const MentorDashboard() : const MainShell());
+        : dashboardEntrance(
+            context,
+            state.role == UserRole.mentor
+                ? const MentorDashboard()
+                : const MainShell());
     Navigator.of(context).pushReplacement(route);
   }
 
@@ -70,22 +73,27 @@ class _LoginScreenState extends State<LoginScreen> {
                     key: _formKey,
                     child: Column(
                       children: [
-                        Row(children: [
-                          Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                  color: AppColors.deepNavy,
-                                  borderRadius: BorderRadius.circular(12)),
-                              child: const Icon(Icons.auto_stories,
-                                  color: Colors.white)),
-                          const SizedBox(width: 12),
-                          const Flexible(
-                              child: Text('Buddy Mentor',
-                                  style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700))),
-                        ]),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 18, horizontal: 20),
+                          decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              gradient: const LinearGradient(colors: [
+                                AppColors.deepNavy,
+                                AppColors.primary
+                              ], end: Alignment.bottomRight)),
+                          child: const Row(children: [
+                            Icon(Icons.auto_stories,
+                                color: Colors.white, size: 28),
+                            SizedBox(width: 12),
+                            Flexible(
+                                child: Text('Buddy Mentor',
+                                    style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w700))),
+                          ]),
+                        ),
                         const SizedBox(height: 32),
                         const Align(
                           alignment: Alignment.centerLeft,
@@ -107,6 +115,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 28),
                         CustomTextField(
                           controller: _emailController,
+                          autofillHints: const [AutofillHints.username],
                           hint: 'Email address',
                           icon: Icons.email_outlined,
                           keyboardType: TextInputType.emailAddress,
@@ -125,6 +134,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 16),
                         CustomTextField(
                           controller: _passwordController,
+                          autofillHints: const [AutofillHints.password],
+                          onFieldSubmitted: (_) => _login(),
                           hint: 'Password',
                           icon: Icons.lock_outline,
                           isPassword: true,

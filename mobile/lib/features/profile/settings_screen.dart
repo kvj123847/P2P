@@ -13,17 +13,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _updatingRole = false;
-
-  Future<void> _changeRole(UserRole? role) async {
-    if (role == null || _updatingRole) return;
-    setState(() => _updatingRole = true);
-    final error = await AppScope.read(context).setRole(role);
-    if (!mounted) return;
-    setState(() => _updatingRole = false);
-    showSnack(context, error ?? 'Role updated to ${role.label}');
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -37,25 +26,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(
               children: [
-                if (state.role != UserRole.mentor)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.badge_outlined),
-                    title: const Text('Role'),
-                    trailing: DropdownButton<UserRole>(
-                      value: state.role,
-                      underline: const SizedBox.shrink(),
-                      items: const [
-                        DropdownMenuItem(
-                            value: UserRole.learner, child: Text('Learner')),
-                        DropdownMenuItem(
-                            value: UserRole.tutor, child: Text('Tutor')),
-                        DropdownMenuItem(
-                            value: UserRole.both, child: Text('Both')),
-                      ],
-                      onChanged: _updatingRole ? null : _changeRole,
-                    ),
-                  ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.badge_outlined),
+                  title: const Text('Account role'),
+                  subtitle: Text(state.role.label),
+                ),
                 const Divider(height: 1),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -70,41 +46,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          _header('Notifications'),
-          AppCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Column(
-              children: [
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.notifications_outlined),
-                  title: Text('Notification preferences'),
-                  subtitle: Text(
-                      'Not available in this build. No preferences are saved.'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
           _header('Privacy & Safety'),
           AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(
               children: [
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.visibility_outlined),
-                  title: Text('Profile visibility'),
-                  subtitle: Text(
-                      'Visibility controls are not available in this build.'),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.block),
-                  title: const Text('Blocked users'),
-                  subtitle:
-                      const Text('Blocking is not available in this build.'),
-                ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.policy_outlined),
@@ -124,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Text('Buddy Mentor',
                     style: TextStyle(fontWeight: FontWeight.w700)),
                 SizedBox(height: 4),
-                Text('Version 1.0.0 (frontend prototype)',
+                Text('Version 1.0.0',
                     style: TextStyle(color: AppColors.textSecondary)),
               ],
             ),

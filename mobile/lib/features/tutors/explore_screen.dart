@@ -116,7 +116,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
             TabBar(
               tabs: [
-                Tab(text: 'Tutors (${tutors.length})'),
+                Tab(text: 'Mentors (${tutors.length})'),
                 Tab(text: 'Courses (${courses.length})'),
               ],
             ),
@@ -173,7 +173,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ? SingleChildScrollView(
                           child: EmptyState(
                               icon: Icons.person_search,
-                              title: 'No tutors found',
+                              title: 'No mentors found',
                               message: 'Try another name or subject.',
                               actionLabel: _search.text.isNotEmpty ||
                                       _subject != null ||

@@ -64,7 +64,7 @@ class MentorDashboard extends StatelessWidget {
               child: TabBarView(
                 children: [
                   _list(context, pending, 'Queue is clear 🎉',
-                      'New tutor submissions will appear here.'),
+                      'New mentor submissions will appear here.'),
                   _list(context, reviewed, 'Nothing reviewed yet',
                       'Approved and rejected content appears here.'),
                 ],

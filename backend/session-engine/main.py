@@ -6,7 +6,6 @@ session-engine && uvicorn main:app --reload`).
 """
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,34 +18,22 @@ from deps import get_chat_manager
 from websocket.gateway import chat_websocket_endpoint
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    mock_summary = None
-    if settings.dev_mock_data:
-        from dev.mock_data import seed_mock_p1_data
-
-        mock_summary = seed_mock_p1_data()
-    app.state.mock_data = mock_summary
-    yield
-
-
 app = FastAPI(
     title="Peer-to-Peer Learning App — Session Engine (Person 2)",
     version="0.1.0",
-    lifespan=lifespan,
 )
 
-if settings.environment != "production":
+origins = list(settings.allowed_origins)
+if not origins and settings.environment != "production":
+    origins = [
+        f"http://{host}:{port}"
+        for host in ("localhost", "127.0.0.1")
+        for port in (3000, 3001, 3002)
+    ]
+if origins:
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "http://localhost:3000",
-            "http://localhost:3001",
-            "http://localhost:3002",
-            "http://127.0.0.1:3000",
-            "http://127.0.0.1:3001",
-            "http://127.0.0.1:3002",
-        ],
+        allow_origins=origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -78,19 +65,7 @@ async def ws_conversation(websocket: WebSocket, conversation_id: str, token: str
 
 @app.get("/health")
 async def health():
-    out: dict = {"status": "ok", "service": "session-engine", "environment": "production" if settings.environment == "production" else "development"}
-    if settings.dev_mock_data and getattr(app.state, "mock_data", None) is not None:
-        m = app.state.mock_data
-        out["devMockData"] = {
-            "bookingId": m.college_booking_id,
-            "pendingBookingId": m.pending_booking_id,
-            "tokens": {
-                "collegeTutor": m.college_tutor_token,
-                "collegeLearner": m.college_learner_token,
-                "schoolTutor": m.school_tutor_token,
-            },
-        }
-    return out
+    return {"status": "ok", "service": "session-engine", "environment": settings.environment}
 
 
 @app.get("/livez")

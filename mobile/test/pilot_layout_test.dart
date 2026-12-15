@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peer_learning_mobile/core/theme/app_theme.dart';
-import 'package:peer_learning_mobile/mock_data/mock_data.dart';
+import 'fixtures/mock_data.dart';
 import 'package:peer_learning_mobile/state/app_state.dart';
 import 'package:peer_learning_mobile/features/authentication/login_screen.dart';
 import 'package:peer_learning_mobile/features/dashboard/learner_dashboard.dart';
@@ -77,12 +77,13 @@ void main() {
             home: const MainShell())));
     Future<void> tap(String label) async {
       final target = find.text(label).first;
-      await tester.ensureVisible(target);
+      await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+      await tester.pumpAndSettle();
       await tester.tap(target);
       await tester.pumpAndSettle();
     }
 
-    await tap('Find a tutor');
+    await tap('Find a mentor');
     await tester.enterText(
         find.byType(TextField), state.visibleTutors.first.name);
     await tester.testTextInput.receiveAction(TextInputAction.done);

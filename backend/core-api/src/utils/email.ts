@@ -42,7 +42,7 @@ async function sendEmail(msg: MailDataRequired): Promise<void> {
     await sgMail.send(msg);
     logger.info('Email sent', { to: msg.to, subject: msg.subject });
   } catch (error) {
-    logger.error('Failed to send email', { to: msg.to, subject: msg.subject, error });
+    logger.error('Failed to send email', { subject: msg.subject, errorType: error instanceof Error ? error.name : 'Unknown' });
     throw error;
   }
 }
@@ -104,8 +104,7 @@ export async function sendVerificationEmail(to: string, token: string): Promise<
     <a href="${verifyUrl}" class="btn">Verify Email</a>
     <hr class="divider"/>
     <p style="font-size:13px;color:#6B7280;">
-      This link expires in <strong>24 hours</strong>. If you need a new link, visit the app and
-      request another verification email.
+      This link expires in <strong>24 hours</strong>.
     </p>
     <p style="font-size:13px;color:#6B7280;">
       Or copy and paste this URL into your browser:<br/>

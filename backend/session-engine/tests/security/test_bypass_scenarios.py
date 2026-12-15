@@ -76,8 +76,8 @@ async def test_5_expired_join_window_rejected():
     provider layer, which never issues a valid token past the state guard."""
     from tests.conftest import make_confirmed_booking as mcb  # local alias for clarity
     # Build via fixtures manually since this test needs an old scheduled_start.
-    from deps import FakeVideoProvider
-    from integrations.p1_client import FakeP1Client
+    from tests.fakes import FakeVideoProvider
+    from tests.fakes import FakeP1Client
     from services.session_manager import SessionManager
 
     p1 = FakeP1Client()

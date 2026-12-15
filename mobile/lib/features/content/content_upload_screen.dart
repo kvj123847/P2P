@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../mock_data/mock_data.dart';
+import '../../core/constants/subjects.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 
@@ -22,7 +22,7 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
   final _lessonContent = TextEditingController();
   final _videoUrl = TextEditingController();
   CourseType _type = CourseType.text;
-  String _subject = MockData.subjects.first;
+  String _subject = courseSubjects.first;
   final List<Lesson> _lessons = [];
   bool _submitting = false;
 
@@ -175,7 +175,7 @@ class _ContentUploadScreenState extends State<ContentUploadScreen> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: _subject,
-              items: MockData.subjects
+              items: courseSubjects
                   .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                   .toList(),
               onChanged: (v) => setState(() => _subject = v ?? _subject),

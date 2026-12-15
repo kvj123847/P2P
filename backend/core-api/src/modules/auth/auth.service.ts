@@ -712,22 +712,20 @@ export class AuthService {
    * Verify email address with one-time verification token.
    */
   async verifyEmail(token: string): Promise<void> {
-    const user = await prisma.user.findFirst({
-      where: { emailVerificationToken: token },
-    });
-
-    if (!user) {
+    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
       throw ApiError.badRequest('Email verification token is invalid or already used');
     }
-
-    await prisma.user.update({
-      where: { id: user.id },
+    const verified = await prisma.user.updateMany({
+      where: { emailVerificationToken: token, deletedAt: null,
+        createdAt: { gt: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        accountStatus: { in: [AccountStatus.ACTIVE, AccountStatus.PENDING_VERIFICATION] } },
       data: {
         emailVerified: true,
         emailVerificationToken: null,
         accountStatus: AccountStatus.ACTIVE,
       },
     });
+    if (!verified.count) throw ApiError.badRequest('Email verification link has expired or was already used');
   }
 
   /**
